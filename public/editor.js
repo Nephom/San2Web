@@ -1,16 +1,19 @@
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
-let data,view,original,stack,city,index,draft,fresh,name,demo,exported
+let free,data,view,original,stack,city,index,draft,fresh,name,demo,exported
 const read=p=>view.getUint16(p,true),at=i=>50+43*i,troops=i=>read(at(i))
 function load(bytes,label,example=false){
  data=bytes;view=new DataView(bytes.buffer);original=bytes.slice();name=label;demo=example;stack=[];exported=true;city=0
- $('warn').textContent='';render()
+ free=freeChain()
+ buildAtlas()
+ $('warn').textContent=free.invalid?'回收串列異常，請先備份存檔。':''
+ render()
 }
 function button(el,text,click,active){
  const b=document.createElement('button');b.textContent=text;b.onclick=click
  if(active)b.className='on';el.append(b);return b
 }
 function roster(c){
- if(c<0)return Array.from({length:255},(_,i)=>i)
+ if(c<0)return Array.from({length:255},(_,i)=>i).filter(i=>!free.slots.has(i)&&officerName(i))
  const list=[];let p=read(0x2d8e+35*c)
  while(p){
   const i=(p-88)/43
@@ -19,31 +22,40 @@ function roster(c){
  }
  return list
 }
-function select(c){city=c;render();window.scrollTo(0,0)}
+function select(c){
+ city=c;render()
+ const heading=$('heading').getBoundingClientRect()
+ if(heading.top<0||heading.bottom>innerHeight-140)$('heading').scrollIntoView({block:'start'})
+}
 $('all').onclick=()=>select(-1)
-for(let i=0;i<41;i++)button($('cities'),String(i+1).padStart(2,'0'),()=>select(i))
+for(let i=0;i<41;i++)button($('cities'),provinces[positions[i][2]]+' '+String(i+1).padStart(2,'0'),()=>select(i))
 function render(){
  $('source').textContent=name+'　'+read(12)+' 年'+(demo?' · 示範資料':'')+(stack.length?' · '+stack.length+' 次修改':'')
  $('undo').disabled=!stack.length;$('save').disabled=demo
  $('upload').disabled=demo
  $('all').className=city<0?'on':''
  Array.from($('cities').children).forEach((b,i)=>b.className=city===i?'on':'')
- $('heading').textContent=city<0?'全部武將':'第 '+(city+1)+' 城'
+ highlightCity()
+ $('heading').textContent=city<0?'全部武將':region(city)+' · 第 '+(city+1)+' 城'
+ $('rosterNote').textContent=city<0?'已排除空白與已回收的槽位。編號只適用目前存檔。':'點武將修改兵力，右上角為本局槽號。'
  const list=roster(city),el=$('army');el.replaceChildren();$('total').textContent=''
  if(!list){el.textContent='這座城的武將鏈結異常，已停止讀取。';return}
  if(!list.length){el.textContent='此城沒有駐軍。';return}
  $('total').textContent=list.length+' 人　共 '+fmt(list.reduce((s,i)=>s+troops(i),0))+' 兵'
  for(const i of list){
-  const b=button(el,'武將 '+String(i).padStart(3,'0'),()=>edit(i))
+  const b=button(el,'',()=>edit(i))
+  const slot=document.createElement('small');slot.className='slot';slot.textContent='#'+String(i).padStart(3,'0');b.append(slot)
+  const label=document.createElement('span');label.className='officer';label.textContent=officerLabel(i);b.append(label)
+  b.disabled=free.slots.has(i)
   const old=original[at(i)]+256*original[at(i)+1]
   if(old!==troops(i))b.className='edited'
   const n=document.createElement('strong');n.textContent=fmt(troops(i))+' 兵';b.append(n)
-  const note=document.createElement('small');note.textContent=old===troops(i)?'點選修改 ›':'原有 '+fmt(old);b.append(note)
+  const note=document.createElement('small');note.textContent=b.disabled?'已回收，停止修改':old===troops(i)?'點選修改 ›':'原有 '+fmt(old);b.append(note)
  }
 }
 function edit(i){
  index=i;draft=String(troops(i));fresh=true
- $('title').textContent='武將 '+i+' · 兵力';show();$('panel').showModal()
+ $('title').textContent=officerLabel(i)+' · 兵力';show();$('panel').showModal()
 }
 function show(){
  $('value').textContent=fmt(+draft);$('apply').disabled=+draft>10000||+draft===troops(index)
@@ -99,11 +111,7 @@ $('save').onclick=async()=>{
 }
 const sample=new Uint8Array(30752),w=new DataView(sample.buffer)
 w.setUint16(12,196,true)
-for(let i=0;i<255;i++){
- w.setUint16(at(i),100*(1+(i*37+28)%100),true)
- if(i<41)w.setUint16(0x2d8e+35*i,88+43*i,true)
- if(i+41<255)w.setUint16(32+43*i,88+43*(i+41),true)
-}
+practiceMap(w)
 let db, saved
 function valid(bytes){
  return bytes instanceof Uint8Array && bytes.length===30752 && String.fromCharCode(...bytes.slice(0,11))==='1990.02.19\0'
@@ -142,6 +150,7 @@ async function recoverLegacy(){
   }
  }catch{}
 }
+setupAtlas()
 load(sample,'練習局',true)
 recoverLegacy()
 if('serviceWorker' in navigator){

@@ -53,6 +53,35 @@ dialog form .primary{width:100%;margin:10px 0}
  #cities button{min-width:50px}
 }
 @media(max-width:480px) and (max-height:620px){.keys{grid-template-columns:repeat(3,1fr)}}
+#layout{grid-template-columns:minmax(0,56fr) minmax(0,44fr);margin-top:16px}
+#mapTabs{justify-content:flex-start;margin:0 0 10px;gap:6px}
+#mapTabs button{flex:auto;padding:8px;width:auto;margin:0}
+#cities{grid-template-columns:repeat(auto-fit,minmax(82px,1fr));max-height:55vh;overflow:auto}
+#viewport{overflow:auto;border-radius:16px;background:#9cc4c5;border:1px solid #8aada9;max-height:65vh}
+#atlas{width:100%;display:block;touch-action:manipulation}
+#atlas.zoomed{width:max(960px,160%);max-width:none}
+#atlas [data-city]{cursor:pointer}
+#districts polygon.selected{fill:#ebc06c}
+#markers circle{fill:#fdf7e3;stroke:#35594c;stroke-width:1.4}
+#markers text{pointer-events:none;fill:#203c36}
+#markers .selected circle,#markers g:focus-visible circle{fill:#923e28;stroke:#fff7cf;stroke-width:2}
+#markers .selected text,#markers g:focus-visible text{fill:white}
+#mapView .row{margin-top:6px}
+#faction{display:block;color:#805329;font-weight:600;margin:4px 0}
+#army .slot{float:right;font-size:13px}
+#army button{overflow-wrap:anywhere}
+#army button:disabled{opacity:.7}
+#army .officer{font-size:20px;font-weight:650}
+#army{grid-template-columns:repeat(auto-fill,minmax(164px,1fr))}
+#rosterNote{margin:8px 0 12px}
+@media(max-width:900px){
+ #layout{display:block}aside{position:static}
+ #atlas:not(.zoomed){max-height:50vh}
+ #army{grid-template-columns:repeat(auto-fit,minmax(min(155px,45%),1fr))}
+ #cities{display:grid;max-height:40vh}
+ #mapTabs button{font-size:16px}
+}
+@media(max-width:380px){#army .slot{float:none;display:block}#army .officer{font-size:18px}}
 </style>
 <header><b>軍務簿</b><nav><button id="auth">註冊／登入</button><button id="options">設定</button></nav></header>
 <main>
@@ -86,14 +115,49 @@ dialog form .primary{width:100%;margin:10px 0}
 <p id="settingsError" role="alert"></p>
 </dialog>
 <div id="warn" role="alert"></div>
-<div id="layout"><aside><h2>選擇城市</h2><button id="all">全部武將</button><div id="cities"></div></aside>
+<div id="layout"><aside>
+<div class="row" id="mapTabs"><button id="viewMap" class="on">勢力圖</button><button id="viewList">城池列表</button><button id="all">全部武將</button></div>
+<div id="mapView">
+<div id="viewport">
+<svg id="atlas" viewBox="0 0 580 380" xmlns="http://www.w3.org/2000/svg" aria-label="四十一城勢力示意圖">
+<defs>
+ <pattern id="waves" width="32" height="16" patternUnits="userSpaceOnUse"><path d="M0 8Q8 3 16 8T32 8" fill="none" stroke="#f7fffa" opacity=".34"/></pattern>
+ <pattern id="hills" width="33" height="20" patternUnits="userSpaceOnUse"><path d="M1 16L9 6L17 16M12 10L19 3L28 15" fill="none" stroke="#554e32" opacity=".32"/></pattern>
+ <path id="shore" d="M4 52L34 42 62 60 112 67 148 91 160 78 182 96 217 94 248 65 273 48 316 55 371 41 407 42 465 16 505 22 544 9 573 30 555 62 529 79 493 93 467 80 475 61 452 86 434 91 416 88 420 105 442 115 466 101 503 108 490 128 471 141 488 151 484 163 510 173 536 187 529 202 552 214 545 240 534 247 533 263 502 301 479 296 456 315 423 330 395 331 383 344 361 340 352 361 331 344 304 335 278 355 244 358 226 350 203 371 165 368 145 350 123 353 112 336 70 341 68 319 46 328 36 312 8 311 20 265 42 240 28 213 49 193 66 182 50 166 60 143 18 116Z"/>
+ <clipPath id="coast"><use href="#shore"/></clipPath>
+</defs>
+<rect width="580" height="380" fill="#9cc4c5"/><rect width="580" height="380" fill="url(#waves)"/>
+<use href="#shore" stroke="#527c78" stroke-width="4" fill="#e2dabb"/>
+<g clip-path="url(#coast)">
+ <g id="districts" stroke="#fff9e4" stroke-width="1.6"/>
+ <g pointer-events="none">
+ <path d="M1 55L179 94 220 108 254 85 272 100 220 121 106 98 91 124 122 156 84 191 46 249 14 254ZM98 288L181 211 207 226 133 302ZM325 87L384 45 416 56 359 93ZM258 211L239 163 325 164Z" fill="url(#hills)"/>
+ <g stroke="#628e9c" fill="none" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M64 125 Q99 156 139 121 T196 112 L203 81 252 78 256 122 Q247 166 310 156 T371 127 L411 117 439 108" stroke-width="4"/>
+ <path d="M39 219 Q67 196 80 232 T128 259 L170 254 200 238 Q235 195 272 218 T326 241 Q350 217 379 224 T422 208 Q469 196 485 212 L542 209" stroke-width="5"/>
+ <path d="M137 196L160 213 170 254M182 173Q242 160 273 197L327 241M317 302L319 277 303 259 318 240M376 282L386 244 375 222M352 165L409 159 431 176 505 177" stroke-width="2.4"/>
+ </g></g>
+</g>
+<g pointer-events="none" fill="#244f50" font-size="14" letter-spacing="4" opacity=".85">
+ <text x="540" y="135" writing-mode="tb">東海</text><text x="441" y="355">南海</text>
+ <path d="M42 17L34 38 42 33 50 38Z"/><text x="56" y="33">北</text>
+</g>
+<g id="markers" text-anchor="middle" font-size="13" font-weight="700"/>
+</svg>
+</div>
+<div class="row"><small>點城查看駐軍 · 地形與分界為示意</small><button id="zoom">放大</button></div>
+</div>
+<div id="cities" hidden></div>
+</aside>
 <section><div class="row"><h2 id="heading"></h2><span id="total"></span></div>
-<p>點武將卡片就能修改兵力。編號為存檔槽位，修改只影響這份副本。</p>
+<span id="faction"></span><p id="rosterNote"></p>
 <div id="army"></div></section></div>
 <dialog id="panel"><div class="row"><h2 id="title"></h2><button id="cancel">取消</button></div>
 <output id="value"></output><div class="row"><button data-key="-100">−100</button><button data-key="+100">＋100</button><button data-key="max">補滿</button></div>
 <p id="hint"></p><div class="keys" id="keys"></div><button class="primary" id="apply">套用修改</button></dialog>
 </main>
+<script src="./fields.js"></script>
+<script src="./atlas.js"></script>
 <script src="./editor.js"></script>
 <script src="./cloud.js"></script>
 </html>

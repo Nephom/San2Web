@@ -45,6 +45,12 @@ async function run(){
  }
  try{
   const a=await device(320,568)
+  assert.equal(await a.locator('#markers g').count(),41)
+  await a.tap('#markers [data-city="8"] circle')
+  assert.match(await a.innerText('#army'),/曹操/)
+  await a.tap('#army button')
+  assert.match(await a.innerText('#title'),/曹操/)
+  await a.tap('#cancel')
   assert.equal(await post(a,'save'),401)
   if(await a.evaluate(()=>!state.ready)){
    assert.equal(await post(a,'login',{name:'invalid',key:'0'.repeat(64),proof:'0'.repeat(64)}),401)
@@ -59,6 +65,7 @@ async function run(){
   await login(b,tester,true)
   assert.equal(await post(b,'settings',{account:tester,enabled:false}),403)
   await b.setInputFiles('#file',{name:'SAV',mimeType:'application/octet-stream',buffer:save})
+  await b.tap('#viewList')
   await b.tap('#cities button:nth-child(21)')
   await b.tap('#army button')
   for(const k of '1234')await b.getByRole('button',{name:k,exact:true}).tap()
@@ -70,7 +77,7 @@ async function run(){
   const c=await device(1180,820)
   await login(c,tester)
   await c.tap('#download')
-  await c.tap('#cities button:nth-child(21)')
+  await c.tap('#markers [data-city="20"] circle')
   assert.match(await c.innerText('#army'),/1,234/)
   await c.tap('#upload')
   await c.getByText('已同步到雲端。').waitFor()
@@ -94,7 +101,7 @@ async function run(){
   await c.context().setOffline(true)
   await c.reload()
   await c.setInputFiles('#file',{name:'SAV',mimeType:'application/octet-stream',buffer:save})
-  await c.tap('#cities button:nth-child(21)')
+  await c.tap('#markers [data-city="20"] circle')
   await c.tap('#army button')
   await c.tap('[data-key="-100"]')
   await c.tap('#apply')
