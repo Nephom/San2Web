@@ -138,7 +138,7 @@ function drawControls(){
  if(stage==='commands')panel.className='commands'
  const add=(label,fn,style)=>gameButton('shortcuts',label,fn,style)
  if(stage==='commands'||stage==='other'||stage==='save')add('取出本局存檔',saveFromGame,'primary long')
- if(inGame&&['commands','other'].includes(stage))add('修改器',openEditor,'primary long')
+ if(inGame)add('修改器',openEditor,'primary long')
  if(labels[stage]){
   labels[stage].forEach((label,i)=>{
    const n=stage==='commands'?i:i+1
@@ -190,29 +190,45 @@ function showSaveTools(){
  $('toEditor').disabled=(!ci&&!data)||starting||transfer||busy
  $('toEditor').textContent=ci||!data?'修改器':'修改存檔'
 }
-function liveRequest(active,changes){
+function lockBadge(){
+ $('lockBadge').hidden=!activeLocks.length
+ $('lockBadge').textContent='已鎖定 '+activeLocks.length
+}
+let ticking=false
+setInterval(async()=>{
+ if(!ci||!inGame||paused||liveEdit||transfer||!activeLocks.length||ticking)return
+ const active=ci
+ ticking=true
+ try{
+  const result=await liveRequest(active,null,'tick')
+  if(ci===active&&!paused){activeLocks=result.locks;lockBadge()}
+ }catch{
+  if(ci===active){activeLocks=[];lockBadge();noteGame('鎖定連線中斷，請重新開啟修改器。')}
+ }finally{ticking=false}
+},120)
+function liveRequest(active,changes,action){
  return new Promise((resolve,reject)=>{
   const {port1,port2}=new MessageChannel()
   const timer=setTimeout(()=>{port1.close();reject(Error('修改器連線逾時，請重新整理網站。'))},3500)
   port1.onmessage=event=>{
    clearTimeout(timer);port1.close()
-   const {bytes,error}=event.data
+   const {error}=event.data
    if(error)reject(Error(error))
-   else resolve(bytes)
+   else resolve(event.data)
   }
   active.transport.sendMessageToServer('wc-san2',{
-   sessionId:active.transport.sessionId,port:port2,changes,expected:changes?original:null
+   sessionId:active.transport.sessionId,port:port2,changes,action,encounter,locks:changes?[...draftLocks.values()]:undefined,expected:changes?original:null
   },[port2])
  })
 }
 function restoreFile(){
  if(!liveEdit)return
- liveEdit=false
+ liveEdit=false;section='places';battle=null;encounter='';draftLocks.clear()
  ;({data,view,original,stack,city,name,free,exported}=previousFile)
  previousFile=null
  showSaveTools()
 }
-async function openEditor(){
+async function openEditor(tab){
  if(transfer||busy||starting||$('workspace').open)return
  if(ci){
   if(!inGame){noteGame('請先進入本局的城市指令畫面，再點修改器。');return}
@@ -221,11 +237,16 @@ async function openEditor(){
   setTransfer(true)
   if(!paused)pauseGame(true)
   try{
-   const bytes=await liveRequest(active)
+   const result=await liveRequest(active)
    if(ci!==active)throw Error('遊戲已結束。')
    previousFile={data,view,original,stack,city,name,free,exported}
    liveEdit=true
-   load(bytes,'本局')
+   battle=result.battle;encounter=result.encounter
+   activeLocks=result.locks;lockBadge()
+   draftLocks=new Map(activeLocks.map(t=>[lockKey(t[0],t[1]),t]))
+   section=tab==='locks'?'locks':battle?'battle':'places'
+   load(result.bytes,'本局')
+   focusCity=city
   }catch(error){
    restoreFile()
    if(!wasPaused&&ci===active)pauseGame(false)
@@ -233,10 +254,10 @@ async function openEditor(){
    return
   }finally{setTransfer(false)}
  }else if(!data)return
- else{buildAtlas();render()}
+ else{section='places';focusCity=Math.max(0,city);city=focusCity;buildAtlas();render()}
  $('commitLive').hidden=!liveEdit
  $('backGame').textContent=liveEdit?'取消':'完成'
- $('editStatus').textContent=free.invalid?'回收串列異常，請先備份存檔。':liveEdit?'已讀取目前回合。點城市數值或武將修改，再點「寫回並繼續」。':'編輯本機存檔。完成後可匯出或讀取。'
+ $('editStatus').textContent=free.invalid?'回收串列異常，請先備份存檔。':battle?'本場新增的補給與出戰武將鎖定，戰鬥結束後會解除。':liveEdit?'鎖定只在本局有效。寫回後生效，讀檔時解除。':'編輯本機存檔。完成後可匯出或讀取。'
  $('workspace').showModal()
  $('workspace').scrollTop=0
 }
@@ -250,29 +271,31 @@ function closeEditor(applied=false){
  }
 }
 $('toEditor').onclick=openEditor
+$('lockBadge').onclick=()=>openEditor('locks')
 $('backGame').onclick=()=>closeEditor()
 $('workspace').oncancel=e=>{e.preventDefault();if(!transfer)closeEditor()}
 $('commitLive').onclick=async()=>{
  if(!liveEdit||transfer||!ci)return
  setTransfer(true)
  $('commitLive').disabled=$('editUndo').disabled=true
- $('layout').inert=true
+ $('layout').inert=$('extra').inert=$('sections').inert=true
  try{
   const unique=new Map()
   for(const [id,slot] of stack)unique.set(id+':'+slot,[id,slot,stats[id].get(view,slot)])
   const changes=Array.from(unique.values())
-  const bytes=await liveRequest(ci,changes)
+  const {bytes,locks}=await liveRequest(ci,changes)
+  activeLocks=locks;lockBadge()
   if(!bytes.every((v,i)=>v===data[i]))throw Error('本局資料有變動，請重新確認數值。')
   closeEditor(true)
  }catch(error){$('editStatus').textContent=error.message}
  finally{
-  $('layout').inert=false
+  $('layout').inert=$('extra').inert=$('sections').inert=false
   setTransfer(false)
   if(liveEdit)render()
  }
 }
 async function stopGame(){
- const current=ci;ci=null
+ const current=ci;ci=null;activeLocks=[];lockBadge()
  inGame=false;paused=false;frame=null;initial=true;requestedSave=null;stage='';observed=''
  $('pad').inert=false
  $('console').hidden=$('hold').hidden=$('stop').hidden=true
@@ -381,8 +404,17 @@ function checkDisplay(){
  if(next!==observed){observed=next;stableAt=now;return}
  if(stage===next||now-stableAt<100)return
  stage=next
- if(stage==='commands')inGame=true
- if(['start','scenario','players','lords','load'].includes(stage))inGame=false
+ if(stage==='commands'){
+  inGame=true
+  const active=ci
+  if(activeLocks.length)liveRequest(active,null,'endBattle').then(r=>{
+   if(ci===active&&!liveEdit){activeLocks=r.locks;lockBadge()}
+  }).catch(()=>{})
+ }
+ if(['start','scenario','players','lords','load'].includes(stage)){
+  if(inGame)liveRequest(ci,null,'clear').catch(()=>{})
+  inGame=false;activeLocks=[];lockBadge()
+ }
  if(stage==='prompt'&&initial){
   initial=false
   press([257])

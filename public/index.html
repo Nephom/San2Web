@@ -16,7 +16,7 @@ main{width:min(1200px,94%);margin:auto}#status,.row{display:flex;align-items:cen
 #status{padding:14px 0}#source{font-weight:650}#layout{display:grid;grid-template-columns:minmax(260px,34%) 1fr;gap:22px}section{min-width:0}h2{font-size:20px;margin:10px 0}small,p{color:#52695f;font-size:15px}
 #cities,#army,.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 #cities{grid-template-columns:repeat(auto-fit,minmax(62px,1fr));max-height:60vh;overflow:auto;padding:2px}
-#cities button{padding:8px}#all{width:100%;margin:0 0 8px}#army{grid-template-columns:repeat(auto-fill,minmax(156px,1fr));padding-bottom:24px}
+#cities button{padding:8px}#army{grid-template-columns:repeat(auto-fill,minmax(156px,1fr));padding-bottom:24px}
 #army button{display:block;text-align:left;padding:16px;border-top:3px solid #a6bca9}#army strong{display:block;font-size:26px;margin:9px 0}
 #army .edited{border-color:#ab611d;background:#fff7df}aside{position:sticky;top:8px;align-self:start}
 dialog{width:min(410px,96vw);border:0;border-radius:20px;padding:20px;color:inherit;background:#f6f3ea;max-height:96dvh}
@@ -104,7 +104,7 @@ dialog form .primary{width:100%;margin:10px 0}
    <button id="boot" class="primary" disabled>啟動原版</button>
    <button id="hold" hidden>暫停</button>
    <button id="stop" hidden>結束</button>
-   <button id="toEditor">修改器</button>
+   <button id="toEditor">修改器</button><button id="lockBadge" hidden></button>
   </div>
  </div>
  <p id="gameStatus" role="status">首次請選擇本機的 SAN2-Play.zip 或 IPAD.zip。遊戲檔只在這部裝置使用。</p>
@@ -142,10 +142,15 @@ dialog form .primary{width:100%;margin:10px 0}
 <p id="settingsError" role="alert"></p>
 </dialog>
 <dialog id="workspace" aria-labelledby="editorTitle">
-<div class="row" id="editorBar"><strong id="editorTitle">修改器</strong><button id="editUndo">復原</button><button id="backGame">關閉</button><button class="primary" id="commitLive" hidden>寫回並繼續</button></div>
+<div id="editorBar">
+ <div class="row"><div><small id="editorTitle"></small><strong id="pending"></strong></div>
+ <div class="row"><button id="editUndo">復原</button><button id="backGame">取消</button><button class="primary" id="commitLive" hidden>寫回並繼續</button></div></div>
+ <nav id="sections" aria-label="修改分類"><button data-tab="places">城池</button><button data-tab="officers">武將</button><button data-tab="battle">戰場</button><button data-tab="locks">已鎖定 <span id="lockCount">0</span></button></nav>
+</div>
 <p id="editStatus" role="status"></p>
+<div id="extra" hidden></div>
 <div id="layout"><aside>
-<div class="row" id="mapTabs"><button id="viewMap" class="on">勢力圖</button><button id="viewList">城池列表</button><button id="all">全部武將</button></div>
+<div id="findOfficer" hidden><input type="search" id="query" placeholder="搜尋武將姓名或槽號" aria-label="搜尋武將"><button id="localRoster">本城</button></div><div class="row" id="mapTabs"><button id="viewMap" class="on">勢力圖</button><button id="viewList">城池列表</button></div>
 <div id="mapView">
 <div id="viewport">
 <svg id="atlas" viewBox="0 0 580 380" xmlns="http://www.w3.org/2000/svg" aria-label="四十一城勢力示意圖">
@@ -183,12 +188,13 @@ dialog form .primary{width:100%;margin:10px 0}
 <div id="army"></div></section></div>
 </dialog>
 <dialog id="panel"><div class="row"><h2 id="title"></h2><button id="cancel">取消</button></div>
-<div id="statTabs"></div><output id="value"></output><div class="row"><button data-key="-100">−100</button><button data-key="+100">＋100</button><button data-key="max">補滿</button></div>
+<div id="statTabs"></div><div class="row" id="amount"><label id="lockControl"><input type="checkbox" id="lockField">鎖定此值</label><output id="value"></output></div><div class="row"><button data-key="-100">−100</button><button data-key="+100">＋100</button><button data-key="max">補滿</button></div>
 <p id="hint"></p><div class="keys" id="keys"></div><button class="primary" id="apply">套用修改</button></dialog>
 </main>
 <script src="./fields.js"></script>
 <script src="./atlas.js"></script>
 <script src="./stats.js"></script>
+<script src="./workbench.js"></script>
 <script src="./editor.js"></script>
 <script src="./cloud.js"></script>
 <script src="./runtime/fflate.js"></script>

@@ -25,38 +25,39 @@ function roster(c){
  return list
 }
 function select(c){
- city=c;render()
+ city=c
+ if(c>=0)focusCity=c
+ render()
  const heading=$('heading').getBoundingClientRect()
  if(heading.top<0||heading.bottom>innerHeight-140)$('heading').scrollIntoView({block:'start'})
 }
-$('all').onclick=()=>select(-1)
 for(let i=0;i<41;i++)button($('cities'),provinces[positions[i][2]]+' '+String(i+1).padStart(2,'0'),()=>select(i))
 function render(){
- $('editorTitle').textContent=name+' · '+read(12)+' 年'
+ $('editorTitle').textContent=(liveEdit?'本局':name)+' · '+read(12)+' 年'
  $('editUndo').disabled=!stack.length
  $('commitLive').disabled=!stack.length
  if(!liveEdit)showSaveTools()
- $('all').className=city<0?'on':''
+ if(renderSections())return
  Array.from($('cities').children).forEach((b,i)=>b.className=city===i?'on':'')
  highlightCity();cityStats()
  $('heading').textContent=city<0?'全部武將':region(city)+' · 第 '+(city+1)+' 城'
  $('rosterNote').textContent=city<0?'已排除空白與已回收的槽位。編號只適用目前存檔。':'點武將修改能力、兵力與裝備，右上角為本局槽號。'
- const list=roster(city),el=$('army');el.replaceChildren();$('total').textContent=''
+ const list=filteredRoster(),el=$('army');el.replaceChildren();$('total').textContent=''
  if(!list){el.textContent='這座城的武將鏈結異常，已停止讀取。';return}
- if(!list.length){el.textContent='此城沒有駐軍。';return}
+ if(!list.length){el.textContent=section==='officers'?'找不到符合的武將。':'此城沒有駐軍。';return}
  $('total').textContent=list.length+' 人　共 '+fmt(list.reduce((s,i)=>s+troops(i),0))+' 兵'
  for(const i of list){
   const b=button(el,'',()=>edit(i))
+  b.dataset.slot=i
   const slot=document.createElement('small');slot.className='slot';slot.textContent='#'+String(i).padStart(3,'0');b.append(slot)
   const label=document.createElement('span');label.className='officer';label.textContent=officerLabel(i);b.append(label)
   b.disabled=free.slots.has(i)
-  const old=original[at(i)]+256*original[at(i)+1]
   if(officerStats.some(id=>changed(id,i)))b.className='edited'
   const n=document.createElement('strong');n.textContent=fmt(troops(i))+' 兵';b.append(n)
   const summary=document.createElement('span');summary.className='summary'
   summary.textContent=['intellect','war','charm'].map(id=>stats[id].label[0]+stats[id].get(view,i)).join(' · ')
   b.append(summary)
-  const note=document.createElement('small');note.textContent=b.disabled?'已回收，停止修改':old===troops(i)?'點選修改 ›':'原有 '+fmt(old);b.append(note)
+  const note=document.createElement('small');note.textContent=b.disabled?'已回收，停止修改':officerStatus(i);b.append(note)
  }
 }
 const officerStats=Object.keys(stats).filter(id=>stats[id].kind==='officer')
@@ -68,6 +69,7 @@ function statButton(parent,id,i,active=false){
  const spec=stats[id]
  const b=button(parent,spec.label,()=>edit(i,id),active)
  b.dataset.stat=id
+ if(isLocked(id,i))b.classList.add('locked')
  if(changed(id,i))b.classList.add('edited')
  const value=document.createElement('strong')
  value.textContent=fmt(spec.get(view,i));b.append(value)
@@ -75,7 +77,7 @@ function statButton(parent,id,i,active=false){
 function cityStats(){
  const grid=$('cityStats')
  grid.replaceChildren()
- if(city<0)return
+ if(city<0||section==='officers')return
  const faction=data[0x2d8c+35*city+16]
  for(const id in stats){
   if(stats[id].kind==='city')statButton(grid,id,city)
@@ -90,7 +92,9 @@ function edit(i,id='troops'){
  if(spec.kind==='officer'){
   for(const key of officerStats)statButton(tabs,key,i,key===id)
  }
- const target=spec.kind==='officer'?officerLabel(i):spec.kind==='city'?region(city)+'第 '+(city+1)+' 城':ruler(city)
+ const target=targetName(id,i)
+ $('lockControl').hidden=!liveEdit
+ $('lockField').checked=isLocked(id,i)
  $('title').textContent=target+' · '+spec.label
  const step=spec.max<=100?1:spec.max>=1000000?10000:100
  for(const b of document.querySelectorAll('[data-key]')){
@@ -106,11 +110,12 @@ function edit(i,id='troops'){
 function show(){
  const spec=stats[field],old=spec.get(view,index)
  $('value').textContent=fmt(+draft)
- $('apply').disabled=!spec.valid(index,+draft)||+draft===old
+ $('apply').disabled=!spec.valid(index,+draft)||(+draft===old&&$('lockField').checked===isLocked(field,index))
  $('hint').textContent='原有 '+fmt(old)+'　可輸入 '+fmt(spec.min)+' 至 '+fmt(spec.max)+
   (spec.scale>1?'，以 100 人為單位':'')+(field==='trust'?'，同勢力共用':'')+
   (field==='loyalty'?'，君主的忠誠不會顯示':'')
 }
+$('lockField').onchange=show
 function key(k){
  const spec=stats[field]
  if(k==='max')draft=String(spec.max)
@@ -126,13 +131,15 @@ $('cancel').onclick=()=>$('panel').close()
 $('apply').onclick=()=>{
  const spec=stats[field]
  if(!spec.valid(index,+draft))return
- stack.push([field,index,spec.get(view,index)])
+ stack.push([field,index,spec.get(view,index),isLocked(field,index)])
+ if(liveEdit)setLock(field,index,$('lockField').checked,+draft)
  spec.set(view,index,+draft)
  exported=false;$('panel').close();render()
 }
 $('editUndo').onclick=$('undo').onclick=()=>{
  if(!stack?.length)return
- const [id,i,value]=stack.pop()
+ const [id,i,value,locked]=stack.pop()
+ if(liveEdit)setLock(id,i,locked,value)
  stats[id].set(view,i,value)
  exported=false;render()
 }
@@ -210,6 +217,7 @@ async function recoverLegacy(){
  }catch{}
 }
 setupAtlas()
+setupWorkbench()
 
 recoverLegacy()
 if('serviceWorker' in navigator){

@@ -52,3 +52,50 @@ v.setUint16(city+8,30000,true);v.setUint32(city+10,3000000,true);v.setUint16(cit
 raw.set([42,43,44,45],city+22);raw[city+27]=47;raw[0x2afc+15*41+6]=100
 assert.deepEqual(request(start,patches).bytes,raw)
 console.log('PASS: officer, city, faction, population scale, 32-bit food and adjacent bytes')
+
+// Two independent linked lists of deployed units with separate supply pools.
+heap.fill(0)
+const base=0x1000,ds=base-56,game=new DataView(heap.buffer,ds),state={}
+fixture(base)
+function send(body={}){
+ let response
+ live(heap,{port:{postMessage:r=>{response=r}},...body},state)
+ return response
+}
+const put=(at,n)=>game.setUint16(at,n,true)
+for(const [pointer,n] of [[0xb002,0x2e0a],[0xb0dc,0x2ca5],[0xb0de,0x2e0a],[0xb0e0,0x1db],
+ [0xb0f0,0x2b5d],[0xb0f2,0x2e2d],[0xb0f4,0x83],[0x83,0x710],[0xb009,1000],[0xb00b,456]])put(pointer,n)
+game.setUint8(0x2e0a+16,9);game.setUint8(0x2e2d+16,1)
+game.setUint8(0x710+28,12)
+game.setUint32(0xb011,16789,true)
+const field=send()
+assert.equal(field.battle[1].units[1],40)
+const locks=[['gold',3,1000],['warGold',0,1200],['warFood',1,500001],['troops',40,10000]]
+const commit=(snap,changes,locks)=>send({expected:snap.bytes,encounter:snap.encounter,changes,locks})
+assert.equal(commit(field,locks,locks).locks.length,4)
+put(0x710+18,321);put(0xb009,543);put(0x2e2d+8,100)
+game.setUint32(0xb011,800,true)
+assert.equal(send({action:'tick'}).locks.length,4)
+assert.equal(game.getUint16(0x710+18,true),10000)
+assert.equal(game.getUint16(0xb009,true),1200)
+assert.equal(game.getUint16(0xb00b,true),456)
+assert.equal(game.getUint32(0xb011,true),500001)
+assert.equal(game.getUint16(0x2e2d+8,true),1000)
+assert.equal(commit(send(),[],locks.slice(0,3)).locks.length,3)
+put(0x710+18,400)
+send({action:'tick'})
+assert.equal(game.getUint16(0x710+18,true),400)
+assert.equal(commit(send(),locks,locks).locks.length,4)
+game.setUint8(0x710+28,18)
+assert.equal(send({action:'tick'}).locks.length,3)
+put(0x2e0a+2,0x1db)
+put(0xb009,90)
+assert.equal(send({action:'tick'}).locks.length,1)
+assert.equal(game.getUint16(0xb009,true),90)
+assert.equal(send().battle,null)
+assert(commit(send(),[['warGold',1,111]],[]).error)
+put(0x2e0a+2,0)
+assert.equal(commit(send(),locks,locks).locks.length,4)
+assert.equal(send({action:'endBattle'}).locks.length,1)
+assert.equal(send({action:'clear'}).locks.length,0)
+console.log('PASS: battle inventory, lock tick, release, recycled identity and end of battle')

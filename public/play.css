@@ -78,3 +78,93 @@
  #panel .keys{grid-template-columns:repeat(6,1fr)}
  #statTabs{grid-template-columns:repeat(7,minmax(0,1fr))}
 }
+/* The game stays behind the editor. Keep actions within reach on small screens. */
+#workspace{--deep:#123e37;--accent:#a85223;width:min(1100px,98vw);height:min(870px,95dvh);background:#f6f5ef;padding:0 20px 20px;scroll-padding-top:135px}
+#workspace::backdrop{background:#071d1cba}
+#editorBar{margin:0 -20px;padding:12px 20px 0;background:var(--deep);color:#fff;box-shadow:0 3px 12px #152a2620}
+#editorBar button{background:#ffffff10;border-color:#ffffff44;color:white;min-height:44px}
+#editorBar .primary{background:#ffe19b;color:#143932}
+#editorBar #editorTitle{color:#fff;font-size:19px;font-weight:650;overflow-wrap:anywhere}
+#pending{color:#ffdb87;margin-left:10px;font-size:14px}
+#sections{display:flex;gap:3px;margin-top:9px}
+#sections button{flex:1;gap:4px;font-size:16px;background:transparent;border:0;border-radius:10px 10px 0 0;padding:6px 0}
+#sections button[aria-pressed=true]{background:#f6f5ef;color:var(--deep);font-weight:bold}
+#lockCount{font-size:13px;border:1px solid;border-radius:12px;padding:0 5px}
+#editStatus{font-size:14px;margin:12px 0 6px}
+#layout{grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:22px}
+#workspace aside{top:128px}
+#extra.battle{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#extra{margin-top:14px}
+#extra.locks{max-width:740px;margin:16px auto}
+.side{background:#e5eee9;border-radius:16px;padding:14px;border-top:4px solid #277869}
+.side1{background:#f8eadc;border-color:#bd6136}
+.side h2,.side p{margin:0 0 8px}
+.supply,.lockRow,#findOfficer{display:flex;gap:8px;margin-bottom:10px}
+.supply button{flex:1;flex-direction:column}
+.unit,.lockRow button:first-child{width:100%;justify-content:space-between;flex-wrap:wrap}
+.unit{margin-top:6px}
+.unit small{width:100%;text-align:left}
+.lockRow button+button{flex:none;color:#913c21}
+#findOfficer input{min-width:0;flex:1;font:inherit;border-radius:10px;border:1px solid #b4c1b6;padding:10px}
+#lockControl{background:#eeeae0;min-height:44px;font-size:16px;padding:8px}
+#lockControl:has(input:checked){background:#ffdf95;border-color:#c89335}
+#lockField{width:21px;height:21px;accent-color:#18584e}
+#amount{margin:8px 0}
+#amount output{margin-left:auto}
+#workspace .locked strong:before,#statTabs .locked strong:before{content:'鎖';font-size:12px;background:#ffdf95;color:#603b16;border-radius:5px;padding:2px 4px;margin-right:3px}
+#workspace button.edited{border-color:#b96938}
+#workspace #army button{padding:12px}
+#workspace #army strong{font-size:22px}
+#panel #apply{position:sticky;bottom:0}
+@media(min-width:721px){
+ #workspace #layout{display:grid}
+ #workspace aside{position:sticky}
+ #workspace #atlas:not(.zoomed){max-height:40dvh}
+ #workspace #cities{max-height:48dvh}
+}
+@media(max-width:720px){
+ #workspace{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;padding:0 12px max(14px,env(safe-area-inset-bottom))}
+ #editorBar{margin:0 -12px;padding:calc(8px + env(safe-area-inset-top)) 12px 0}
+ #editorBar>.row>div:first-child{display:flex;justify-content:space-between;width:100%}
+ #editorBar>.row>div.row{width:100%}
+ #editorBar .row button{flex:1;font-size:15px}
+ #editorBar #commitLive{flex:2}
+ #editorBar #editorTitle{font-size:16px;width:auto}
+ #sections{margin-top:5px}
+ #sections button{font-size:15px}
+ #extra.battle{grid-template-columns:minmax(0,1fr)}
+ #workspace #legend{flex-wrap:nowrap;overflow:auto}
+ #legend button{flex:none}
+ #workspace #atlas:not(.zoomed){max-height:27dvh}
+ #workspace #cities{max-height:26dvh}
+ #workspace #layout{margin-top:8px}
+ #workspace #cityStats strong{font-size:15px}
+ #workspace{scroll-padding-top:150px}
+}
+@media(max-height:480px){
+ #editorBar{position:sticky;top:-54px}
+ #workspace aside{position:static}
+ #workspace{scroll-padding-top:0}
+}
+#workspace #mapTabs button{flex:1}
+#workspace #mapTabs{flex-wrap:nowrap}
+#workspace #layout.searching{display:block}
+#workspace #layout.searching aside{top:108px;background:#f6f5ef;z-index:1;padding:5px 0}
+#workspace #layout.searching #army{grid-template-columns:repeat(auto-fill,minmax(min(158px,46%),1fr))}
+#workspace #layout.searching #findOfficer{margin:0}
+#workspace #layout.searching #faction{display:none}
+#panel #cancel{flex:none}
+#panel #lockControl{flex:none}
+#workspace button,#panel button{-webkit-tap-highlight-color:transparent}
+#workspace button:active,#panel button:active{filter:brightness(.88)}
+#workspace #legend{max-height:16dvh;overflow:auto}
+@media(max-width:720px){
+ #workspace #layout.searching aside{position:sticky;top:calc(132px + env(safe-area-inset-top))}
+}
+@media(max-height:480px){
+ #workspace #layout.searching aside{position:static}
+}
+@media(min-width:721px){
+ #editorBar .row button{flex:none;white-space:nowrap}
+ #workspace:has(#extra:not([hidden])){height:fit-content;min-height:min(54dvh,550px)}
+}

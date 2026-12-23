@@ -22,3 +22,7 @@ group('city',0x2d8c,35,41,[
  ['horses','良馬',25,1,100],['rice','米價',27,1,100,1]
 ])
 group('ruler',0x2afc,41,16,[['trust','君主信任度',6,1,100]])
+// Only live snapshots append two treasury words and two grain dwords.
+// The native save has unrelated data here and never uses these fields.
+group('battle',0x3364,2,2,[['warGold','軍資',0,2,30000]])
+group('battle',0x3368,4,2,[['warFood','兵糧',0,4,3000000]])
