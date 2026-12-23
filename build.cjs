@@ -11,5 +11,6 @@ const worker=target+'wdosbox.js'
 const source=fs.readFileSync(worker,'utf8')
 const hook='switch(data.name){case"wc-run":'
 if(source.split(hook).length!==2)throw Error('Unexpected DOSBox worker version')
+const schema=fs.readFileSync('public/stats.js','utf8')
 const handler=fs.readFileSync('live-worker.js','utf8')
-fs.writeFileSync(worker,source.replace(hook,()=>`if(data.name==="wc-san2"){(${handler})(Module.HEAPU8,data.props);return}${hook}`))
+fs.writeFileSync(worker,source.replace(hook,()=>`if(data.name==="wc-san2"){${schema};(${handler})(Module.HEAPU8,data.props);return}${hook}`))

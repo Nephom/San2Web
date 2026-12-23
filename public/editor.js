@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 let free,data,view,original,stack,city,index,draft,fresh,name,exported=true,liveEdit=false
 const read=p=>view.getUint16(p,true),at=i=>50+43*i,troops=i=>read(at(i))
 function load(bytes,label){
- data=bytes;view=new DataView(bytes.buffer);original=bytes.slice();name=label;stack=[];exported=true
+ data=bytes;view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);original=bytes.slice();name=label;stack=[];exported=true
  const current=(read(0x3362)-0x2dc4)/35
  city=Number.isInteger(current)&&current>=0&&current<41?current:0
  free=freeChain()
@@ -38,9 +38,9 @@ function render(){
  if(!liveEdit)showSaveTools()
  $('all').className=city<0?'on':''
  Array.from($('cities').children).forEach((b,i)=>b.className=city===i?'on':'')
- highlightCity()
+ highlightCity();cityStats()
  $('heading').textContent=city<0?'全部武將':region(city)+' · 第 '+(city+1)+' 城'
- $('rosterNote').textContent=city<0?'已排除空白與已回收的槽位。編號只適用目前存檔。':'點武將修改兵力，右上角為本局槽號。'
+ $('rosterNote').textContent=city<0?'已排除空白與已回收的槽位。編號只適用目前存檔。':'點武將修改能力、兵力與裝備，右上角為本局槽號。'
  const list=roster(city),el=$('army');el.replaceChildren();$('total').textContent=''
  if(!list){el.textContent='這座城的武將鏈結異常，已停止讀取。';return}
  if(!list.length){el.textContent='此城沒有駐軍。';return}
@@ -51,32 +51,91 @@ function render(){
   const label=document.createElement('span');label.className='officer';label.textContent=officerLabel(i);b.append(label)
   b.disabled=free.slots.has(i)
   const old=original[at(i)]+256*original[at(i)+1]
-  if(old!==troops(i))b.className='edited'
+  if(officerStats.some(id=>changed(id,i)))b.className='edited'
   const n=document.createElement('strong');n.textContent=fmt(troops(i))+' 兵';b.append(n)
+  const summary=document.createElement('span');summary.className='summary'
+  summary.textContent=['intellect','war','charm'].map(id=>stats[id].label[0]+stats[id].get(view,i)).join(' · ')
+  b.append(summary)
   const note=document.createElement('small');note.textContent=b.disabled?'已回收，停止修改':old===troops(i)?'點選修改 ›':'原有 '+fmt(old);b.append(note)
  }
 }
-function edit(i){
- index=i;draft=String(troops(i));fresh=true
- $('title').textContent=officerLabel(i)+' · 兵力';show();$('panel').showModal()
+const officerStats=Object.keys(stats).filter(id=>stats[id].kind==='officer')
+let field
+function changed(id,i){
+ return stats[id].get(view,i)!==stats[id].get(new DataView(original.buffer,original.byteOffset,original.byteLength),i)
+}
+function statButton(parent,id,i,active=false){
+ const spec=stats[id]
+ const b=button(parent,spec.label,()=>edit(i,id),active)
+ b.dataset.stat=id
+ if(changed(id,i))b.classList.add('edited')
+ const value=document.createElement('strong')
+ value.textContent=fmt(spec.get(view,i));b.append(value)
+}
+function cityStats(){
+ const grid=$('cityStats')
+ grid.replaceChildren()
+ if(city<0)return
+ const faction=data[0x2d8c+35*city+16]
+ for(const id in stats){
+  if(stats[id].kind==='city')statButton(grid,id,city)
+  if(stats[id].kind==='ruler'&&faction<16&&read(0x2afc+41*faction))statButton(grid,id,faction)
+ }
+}
+function edit(i,id='troops'){
+ const spec=stats[id]
+ field=id;index=i;draft=String(spec.get(view,i));fresh=true
+ const tabs=$('statTabs')
+ tabs.replaceChildren()
+ if(spec.kind==='officer'){
+  for(const key of officerStats)statButton(tabs,key,i,key===id)
+ }
+ const target=spec.kind==='officer'?officerLabel(i):spec.kind==='city'?region(city)+'第 '+(city+1)+' 城':ruler(city)
+ $('title').textContent=target+' · '+spec.label
+ const step=spec.max<=100?1:spec.max>=1000000?10000:100
+ for(const b of document.querySelectorAll('[data-key]')){
+  if(b.dataset.key==='max')continue
+  const plus=b.dataset.key.startsWith('+')
+  b.dataset.key=(plus?'+':'-')+step
+  b.textContent=(plus?'＋':'−')+fmt(step)
+ }
+ show()
+ if(!$('panel').open)$('panel').showModal()
+ $('panel').scrollTop=0
 }
 function show(){
- $('value').textContent=fmt(+draft);$('apply').disabled=+draft>10000||+draft===troops(index)
- $('hint').textContent=+draft>10000?'超過上限，請重新輸入':'原有 '+fmt(troops(index))+' 兵　可輸入 0 至 10,000'
+ const spec=stats[field],old=spec.get(view,index)
+ $('value').textContent=fmt(+draft)
+ $('apply').disabled=!spec.valid(index,+draft)||+draft===old
+ $('hint').textContent='原有 '+fmt(old)+'　可輸入 '+fmt(spec.min)+' 至 '+fmt(spec.max)+
+  (spec.scale>1?'，以 100 人為單位':'')+(field==='trust'?'，同勢力共用':'')+
+  (field==='loyalty'?'，君主的忠誠不會顯示':'')
 }
 function key(k){
- if(k==='max')draft='10000'
+ const spec=stats[field]
+ if(k==='max')draft=String(spec.max)
  else if(k==='清除')draft='0'
  else if(k==='⌫')draft=draft.slice(0,-1)||'0'
- else if(k.length>1)draft=String(Math.max(0,Math.min(10000,+draft+Number(k))))
- else if(fresh||draft.length<5)draft=String(Number((fresh?'':draft)+k))
+ else if(k.length>1)draft=String(Math.max(spec.min,Math.min(spec.max,+draft+Number(k))))
+ else if(fresh||draft.length<String(spec.max).length)draft=String(Number((fresh?'':draft)+k))
  fresh=false;show()
 }
 for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>key(b.dataset.key)
 for(const k of [...'123456789','清除','0','⌫'])button($('keys'),k,()=>key(k))
 $('cancel').onclick=()=>$('panel').close()
-$('apply').onclick=()=>{stack.push([index,troops(index)]);view.setUint16(at(index),+draft,true);exported=false;$('panel').close();render()}
-$('editUndo').onclick=$('undo').onclick=()=>{if(!stack?.length)return;const [i,t]=stack.pop();view.setUint16(at(i),t,true);exported=false;render()}
+$('apply').onclick=()=>{
+ const spec=stats[field]
+ if(!spec.valid(index,+draft))return
+ stack.push([field,index,spec.get(view,index)])
+ spec.set(view,index,+draft)
+ exported=false;$('panel').close();render()
+}
+$('editUndo').onclick=$('undo').onclick=()=>{
+ if(!stack?.length)return
+ const [id,i,value]=stack.pop()
+ stats[id].set(view,i,value)
+ exported=false;render()
+}
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;e.target.value=''
  if(data&&!exported&&!confirm('放棄未匯出的修改？'))return

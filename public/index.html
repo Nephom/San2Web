@@ -179,15 +179,16 @@ dialog form .primary{width:100%;margin:10px 0}
 <div id="legend"></div><div id="cities" hidden></div>
 </aside>
 <section><div class="row"><h2 id="heading"></h2><span id="total"></span></div>
-<span id="faction"></span><p id="rosterNote"></p>
+<span id="faction"></span><div id="cityStats"></div><p id="rosterNote"></p>
 <div id="army"></div></section></div>
 </dialog>
 <dialog id="panel"><div class="row"><h2 id="title"></h2><button id="cancel">取消</button></div>
-<output id="value"></output><div class="row"><button data-key="-100">−100</button><button data-key="+100">＋100</button><button data-key="max">補滿</button></div>
+<div id="statTabs"></div><output id="value"></output><div class="row"><button data-key="-100">−100</button><button data-key="+100">＋100</button><button data-key="max">補滿</button></div>
 <p id="hint"></p><div class="keys" id="keys"></div><button class="primary" id="apply">套用修改</button></dialog>
 </main>
 <script src="./fields.js"></script>
 <script src="./atlas.js"></script>
+<script src="./stats.js"></script>
 <script src="./editor.js"></script>
 <script src="./cloud.js"></script>
 <script src="./runtime/fflate.js"></script>

@@ -1,5 +1,5 @@
 // Injected only into this project's pinned DOSBox worker by build.cjs.
-// The caller can request troop changes by slot, never a memory address.
+// The caller can request named field changes by slot, never a memory address.
 function live(heap,{port,changes,expected}){
  const size=0x3364
  const word=p=>heap[p]|heap[p+1]<<8
@@ -21,15 +21,11 @@ function live(heap,{port,changes,expected}){
  if(changes){
   if(expected?.length!==size||!heap.subarray(base,base+size).every((v,i)=>v===expected[i]))
    return port.postMessage({error:'遊戲狀態已改變，請重新開啟修改器。'})
-  for(const [i,value] of changes){
-   if(!Number.isInteger(i)||i<0||i>=255||!Number.isInteger(value)||value<0||value>10000)
-    return port.postMessage({error:'兵力或武將槽號超出範圍。'})
-  }
-  for(const [i,value] of changes){
-   const p=base+50+43*i
-   heap[p]=value&255
-   heap[p+1]=value>>8
-  }
+  const view=new DataView(heap.buffer,heap.byteOffset+base,size)
+  if(!Array.isArray(changes)||!changes.every(change=>Array.isArray(change)&&change.length===3&&
+    typeof change[0]==='string'&&stats[change[0]]?.valid(change[1],change[2])))
+   return port.postMessage({error:'欄位、槽號或數值超出範圍。'})
+  for(const [id,slot,value] of changes)stats[id].set(view,slot,value)
  }
  port.postMessage({bytes:heap.slice(base,base+size)})
 }

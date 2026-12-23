@@ -52,10 +52,30 @@ const assert=require('node:assert/strict')
   await officer.tap()
   await page.tap('[data-key="-100"]')
   await page.tap('#apply')
+  const officerValues={intellect:96,war:97,charm:98,training:89,arms:8765,loyalty:93}
+  const cityValues={gold:23456,food:2345678,people:456700,support:86,land:87,flood:88,horses:91,rice:62,trust:76}
+  for(const [id,value] of Object.entries({...officerValues,...cityValues})){
+   if(id in officerValues){
+    await (id==='loyalty'?page.locator('#army button').filter({hasText:'關羽'}):officer).tap()
+   }
+   await page.tap('[data-stat="'+id+'"]')
+   for(const digit of String(value))await page.locator('#keys button').getByText(digit,{exact:true}).tap()
+   await page.tap('#apply')
+  }
+  const checkFields=async()=>{
+   const values=await page.evaluate(()=>{
+    const liu=roster(3).find(i=>officerName(i)==='劉備')
+    const guan=roster(3).find(i=>officerName(i)==='關羽')
+    return Object.fromEntries(Object.keys(stats).map(id=>[id,stats[id].get(view,id==='loyalty'?guan:stats[id].kind==='officer'?liu:stats[id].kind==='city'?3:1)]))
+   })
+   assert.deepEqual(values,{troops:9900,...officerValues,...cityValues})
+  }
+  await checkFields()
   await page.tap('#commitLive')
   await page.waitForFunction(()=>!paused&&!transfer)
   assert(await page.evaluate(()=>window.firstEngine===ci&&stage==='commands'))
   assert.match(await (await snapshot()).innerText(),/9,900/)
+  await checkFields()
   await page.setViewportSize({width:390,height:844})
   assert(await page.evaluate(()=>$('workspace').scrollWidth<=$('workspace').clientWidth))
   await page.locator('#army button').filter({hasText:'劉備'}).tap()
@@ -67,11 +87,13 @@ const assert=require('node:assert/strict')
   await page.tap('#save')
   const path=await (await download).path()
   assert.equal(require('fs').statSync(path).size,30752)
+  await checkFields()
   assert(await page.evaluate(()=>!paused&&data.length===30752&&roster(3).some(i=>officerName(i)==='劉備'&&troops(i)===9900)))
   console.log('Same session and native export passed')
   await page.tap('#playSave')
   await page.waitForFunction(()=>!paused&&!starting&&ci)
   assert.match(await (await snapshot()).innerText(),/9,900/)
+  await checkFields()
   assert.deepEqual(errors,[])
   console.log('PASS: live edit, same session, native save and reload')
  }catch(e){

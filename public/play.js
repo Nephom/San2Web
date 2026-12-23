@@ -15,7 +15,7 @@ const labels={
 }
 const options={
  start:'選擇開始新遊戲，或載入已匯入的存檔。',scenario:'選擇劇本',players:'選擇玩家人數',lords:'直接點選原版畫面上的君主肖像，或點下方君主姓名。',level:'遊戲等級',history:'遊戲類型',watch:'觀看其他勢力的戰爭？',confirm:'確認開局設定？',
- commands:'點「修改器」可直接修改本局兵力。',other:'其他指令',save:'選擇取出存檔，或自行輸入檔名。',load:'可從修改器匯入存檔後讀取。'
+ commands:'點「修改器」可直接修改本局數值。',other:'其他指令',save:'選擇取出存檔，或自行輸入檔名。',load:'可從修改器匯入存檔後讀取。'
 }
 function showFiles(){
  $('boot').disabled=!files||starting
@@ -236,7 +236,7 @@ async function openEditor(){
  else{buildAtlas();render()}
  $('commitLive').hidden=!liveEdit
  $('backGame').textContent=liveEdit?'取消':'完成'
- $('editStatus').textContent=free.invalid?'回收串列異常，請先備份存檔。':liveEdit?'已讀取目前回合。選武將改兵力，再點「寫回並繼續」。':'編輯本機存檔。完成後可匯出或讀取。'
+ $('editStatus').textContent=free.invalid?'回收串列異常，請先備份存檔。':liveEdit?'已讀取目前回合。點城市數值或武將修改，再點「寫回並繼續」。':'編輯本機存檔。完成後可匯出或讀取。'
  $('workspace').showModal()
  $('workspace').scrollTop=0
 }
@@ -246,7 +246,7 @@ function closeEditor(applied=false){
  if(liveEdit){
   restoreFile()
   if(applied||!wasPaused)pauseGame(false)
-  noteGame(applied?'兵力已寫回本局。原版重繪時會更新顯示。':'已返回本局。')
+  noteGame(applied?'修改已寫回本局。原版重繪時會更新顯示。':'已返回本局。')
  }
 }
 $('toEditor').onclick=openEditor
@@ -258,9 +258,11 @@ $('commitLive').onclick=async()=>{
  $('commitLive').disabled=$('editUndo').disabled=true
  $('layout').inert=true
  try{
-  const changes=Array.from(new Set(stack.map(([slot])=>slot)),slot=>[slot,troops(slot)])
+  const unique=new Map()
+  for(const [id,slot] of stack)unique.set(id+':'+slot,[id,slot,stats[id].get(view,slot)])
+  const changes=Array.from(unique.values())
   const bytes=await liveRequest(ci,changes)
-  if(!bytes.every((v,i)=>v===data[i]))throw Error('本局資料有變動，請重新確認兵力。')
+  if(!bytes.every((v,i)=>v===data[i]))throw Error('本局資料有變動，請重新確認數值。')
   closeEditor(true)
  }catch(error){$('editStatus').textContent=error.message}
  finally{
