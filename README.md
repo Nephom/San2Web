@@ -1,46 +1,38 @@
 # San2Web 軍務簿
 
-iPad 觸控存檔編輯器原型。可選 41 座城市、查看 255 個武將槽位、修改兵力（0–10,000）、復原、保留一份裝置草稿及匯出副本。目前未包含遊戲引擎、完整回合、FPE 即時修改、姓名對照或原版資源。
+適合手機、平板與桌面的存檔編輯器。可選 41 座城市、查看 255 個武將槽位、修改兵力、復原、匯入及匯出。登入後可在裝置間手動同步一份進度。尚未整合遊戲引擎、音樂、原版回合或 FPE 即時修改。
 
-## Cloudflare Workers 連接設定
+## Cloudflare Workers
 
-在 Workers & Pages 建立 Worker，連接 GitHub 的 Nephom/San2Web。
+在 Workers & Pages 連接此 GitHub 儲存庫，使用 Workers Free。
 
 |設定|值|
 |---|---|
-|Worker 名稱|san2web|
+|Worker|san2web|
 |正式分支|main|
-|根目錄|儲存庫根目錄|
-|Build command|留空|
-|Deploy command|npx wrangler deploy|
+|路徑|/|
+|組建命令|留空|
+|部署命令|npx wrangler deploy|
+|預覽建置|建議關閉|
+|環境變數|無|
 
-[Workers Builds 設定](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) · [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/get-started/)
+[Workers Builds 設定](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) · [SQLite Durable Objects 免費額度](https://developers.cloudflare.com/durable-objects/platform/pricing/)
 
-wrangler.jsonc 僅發布 public/。無需 API 金鑰寫入原始碼，無需資料庫綁定。若要限制網址使用者，需另行設定存取控制。公開儲存庫請勿提交遊戲、存檔及私人修改表。
+Wrangler 會依 wrangler.jsonc 建立 SQLite 型 Durable Object 與 VAULT 綁定。請保留類別名稱、物件名稱及遷移紀錄。無需手動建立 D1、KV 或 R2。免費額度用盡可能暫時無法登入或同步。靜態資源包含 public/，請勿把個人檔案、啟用檔、遊戲資料或 API Token 放入儲存庫。
 
-## iPad 使用
+首次啟用需持有部署時對應的私人啟用檔，在正式 HTTPS 網址首次登入時自行設定密碼。啟用檔只用於初始化，請私下備份。此版無自助找回密碼功能。
 
-1. Safari 開啟部署後的 HTTPS 網址，選「分享」→「加入主畫面」。從主畫面開啟一次，等「可離線開啟」出現再測試斷網。
-2. 練習局使用合成資料，無法匯出。點城市 → 武將卡片 → 數字鍵或補滿 → 套用修改。
-3. 點「開啟存檔」，選擇自己的 SAV、SAV1 或 Game.dat 副本。僅初步檢查 30,752 bytes 與日期標記。編號是槽位，尚未核對每個版本或空槽。直接改兵力不會平衡兵池。
-4. 「儲存草稿」在此瀏覽器的 IndexedDB 保存一份快照。重開後點「繼續草稿」。清除網站資料或裝置回收儲存空間可能移除草稿。重新開啟後復原紀錄會重設。
-5. 點「匯出副本」下載 SAVEDIT，先備份，再於測試目錄按原遊戲所需檔名改名並驗證讀檔。頁面不會把存檔上傳到伺服器。
+## 使用
 
-## 開發驗證
+1. Safari 開啟部署網址，選分享 → 加入主畫面。從主畫面開啟一次，等「可離線開啟」出現再測試斷網。
+2. 練習局使用合成資料，不提供匯出或同步。點城市 → 武將卡片 → 數字鍵或補滿 → 套用修改。
+3. 由「匯入存檔」選擇 SAV、SAV1 或 Game.dat 的副本。只檢查 30,752 bytes 與日期標記。直接修改兵力不會平衡兵池。不同版本、空槽與原版讀回仍需驗證。
+4. 「匯出存檔」會把原格式副本交給瀏覽器，請先備份原件。支援檔案選擇器的 Mac 瀏覽器會嘗試從桌面開啟，其他瀏覽器依下載設定處理。iPhone、iPad 請查看「檔案」的下載項目。
+5. 帳號為 3–32 個英數字或底線，英文不分大小寫。密碼請使用至少 10 字元。登入後點「儲存至雲端」才會上傳遊戲存檔。另一台裝置登入後點「讀取雲端」。同一帳號共用最新一份進度，版本衝突時請匯出本機副本，再讀取新版。
+6. 停用雲端時，註冊與雲端讀寫會一併暫停，既有帳號仍可登入。離線與訪客可匯入匯出。離開頁面前請自行儲存。若有舊版草稿，可從設定讀取後匯出。
 
-在專案根目錄執行以下指令。Playwright 只供本機測試，部署不需要安裝。
+## 本機驗證
 
-```sh
-npx wrangler deploy --dry-run
-npx wrangler dev
-```
+執行 `npx wrangler deploy --dry-run` 檢查打包。用 `npx wrangler dev --local --port 8794` 開啟本機測試站。
 
-另開終端機執行合成存檔測試。
-
-```sh
-npm install --no-save --package-lock=false playwright
-npx playwright install chromium
-node tests/touch.cjs
-```
-
-測試使用 Chromium 的觸控模擬，涵蓋改值、復原、離線重開、草稿、逐位元組比對及刪除。仍需在 iPad Safari 和原版遊戲驗證。
+tests/touch.cjs 使用 Playwright Chromium 及合成存檔。僅在隔離的本機測試資料庫執行。設定 TEST_ACCOUNT、TEST_KEY（啟用檔路徑）與 TEST_SUFFIX（測試專用字串），安裝 playwright 與 Chromium 後執行 `node tests/touch.cjs`。測試涵蓋登入、跨裝置同步、帳號隔離、版本衝突、開關權限、離線匯入與匯出。測試不代表已驗證 iPad Safari 或正式站。

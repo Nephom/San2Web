@@ -24,14 +24,67 @@ dialog::backdrop{background:#0a2422aa}output{display:block;text-align:right;font
 .keys button{font-size:21px}#apply{width:100%;margin-top:10px}#warn{color:#934323;margin:6px 0}#warn:empty{display:none}
 @media(max-width:650px){#layout{display:block}aside{position:static}#cities{display:flex;overflow:auto}#cities button{flex:none}#army{grid-template-columns:repeat(2,1fr)}}
 @media(max-height:620px){dialog{width:min(670px,96vw);padding:12px}.keys{grid-template-columns:repeat(6,1fr)}dialog p{margin:4px}}
+[hidden]{display:none!important}
+header{padding:14px max(3%,env(safe-area-inset-right));gap:6px}
+header button{background:#ffffff14;color:white;border-color:#ffffff40;min-height:46px}
+header nav{display:flex;gap:6px;margin-left:auto}
+#auth{background:#f8e7b7;color:#173c36}
+#source,#info,#syncStatus{overflow-wrap:anywhere}
+#status{border-bottom:1px solid #d8d5c9;margin-bottom:12px}
+#tools{margin-bottom:14px}
+#cloud{background:#e6ede5;padding:10px;border-radius:14px;margin-bottom:12px}
+#cloud .row{justify-content:start}
+.field{display:block;background:none;border:0;padding:8px 0;min-height:0}
+.field input{display:block;width:100%;min-height:48px;margin-top:6px;font:inherit;border:1px solid #bbbfb4;border-radius:9px;padding:10px;background:white}
+dialog{overflow:auto;overscroll-behavior:contain}
+dialog form .primary{width:100%;margin:10px 0}
+#authError,#settingsError{color:#9d331e}
+#authError:empty,#settingsError:empty{display:none}
+#mode{width:100%}
+#cloudToggle{width:26px;height:26px;accent-color:#18584e}
+#settings label{width:100%;justify-content:space-between}
+@media(max-width:520px){
+ header b{font-size:21px;letter-spacing:1px}
+ button,label{padding:9px 11px;font-size:16px}
+ #tools{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;width:100%}
+ #tools>*{padding:8px 4px}
+ #army button{padding:12px}
+ #army strong{font-size:22px}
+ #cities button{min-width:50px}
+}
+@media(max-width:480px) and (max-height:620px){.keys{grid-template-columns:repeat(3,1fr)}}
 </style>
-<header><b>軍務簿</b><span>兵力編輯　／　<span id="offline">本機處理</span></span><label>開啟存檔<input id="file" type="file" hidden></label></header>
+<header><b>軍務簿</b><nav><button id="auth">註冊／登入</button><button id="options">設定</button></nav></header>
 <main>
-<div id="status"><span id="source"></span><div class="row"><button id="undo">復原</button><button id="save" class="primary">匯出副本</button></div></div>
-<div class="row" style="margin-bottom:12px">
-<div class="row"><button id="keep" disabled>儲存草稿</button><button id="resume" disabled>繼續草稿</button><button id="remove" disabled>刪除草稿</button></div>
-<small id="info" role="status">草稿只保留在本機，請另行匯出備份。</small>
+<div id="status"><strong id="source"></strong><small id="offline">本機處理</small></div>
+<div id="tools" class="row">
+<label>匯入存檔<input id="file" type="file" hidden></label>
+<button id="undo">復原</button><button id="save" class="primary">匯出存檔</button>
 </div>
+<div id="cloud" hidden>
+<div class="row"><button id="upload" class="primary">儲存至雲端</button><button id="download">讀取雲端</button><small id="syncStatus"></small></div>
+</div>
+<small id="info" role="status">練習局可試改兵力。匯入自己的存檔後即可匯出。</small>
+<dialog id="account">
+<div class="row"><h2 id="authTitle">登入</h2><button id="cancelLogin">取消</button></div>
+<form id="credentials">
+<label class="field">帳號<input id="username" required autocomplete="username" autocapitalize="none" pattern="[A-Za-z0-9_]{3,32}" placeholder="3–32 個英數字或底線" maxlength="32"></label>
+<label class="field">密碼<input id="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128" placeholder="至少 10 個字元"></label>
+<label id="repeatField" class="field" hidden>再次輸入密碼<input id="repeat" type="password" autocomplete="new-password"></label>
+<label id="activationField" class="field" hidden>首次啟用檔<input id="activation" type="file"></label>
+<p role="alert" id="authError"></p>
+<button id="submitLogin" class="primary">登入</button>
+</form>
+<button id="mode">建立帳號</button>
+</dialog>
+<dialog id="settings">
+<div class="row"><h2>設定</h2><button id="closeSettings">完成</button></div>
+<label id="adminSettings" hidden>開放雲端存檔與註冊<input id="cloudToggle" type="checkbox"></label>
+<p id="availability"></p>
+<p>匯入與匯出只在本機處理。按「儲存至雲端」才會傳送存檔。每個帳號保留一份最新進度。</p>
+<div id="legacy" hidden><p>此裝置有舊版草稿。</p><div class="row"><button id="resume">讀取舊草稿</button><button id="remove">刪除舊草稿</button></div></div>
+<p id="settingsError" role="alert"></p>
+</dialog>
 <div id="warn" role="alert"></div>
 <div id="layout"><aside><h2>選擇城市</h2><button id="all">全部武將</button><div id="cities"></div></aside>
 <section><div class="row"><h2 id="heading"></h2><span id="total"></span></div>
@@ -41,155 +94,6 @@ dialog::backdrop{background:#0a2422aa}output{display:block;text-align:right;font
 <output id="value"></output><div class="row"><button data-key="-100">−100</button><button data-key="+100">＋100</button><button data-key="max">補滿</button></div>
 <p id="hint"></p><div class="keys" id="keys"></div><button class="primary" id="apply">套用修改</button></dialog>
 </main>
-<script>
-const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
-let data,view,original,stack,city,index,draft,fresh,name,demo,exported
-const read=p=>view.getUint16(p,true),at=i=>50+43*i,troops=i=>read(at(i))
-function load(bytes,label,example=false){
- data=bytes;view=new DataView(bytes.buffer);original=bytes.slice();name=label;demo=example;stack=[];exported=true;city=0
- $('warn').textContent='';render()
-}
-function button(el,text,click,active){
- const b=document.createElement('button');b.textContent=text;b.onclick=click
- if(active)b.className='on';el.append(b);return b
-}
-function roster(c){
- if(c<0)return Array.from({length:255},(_,i)=>i)
- const list=[];let p=read(0x2d8e+35*c)
- while(p){
-  const i=(p-88)/43
-  if(!Number.isInteger(i)||i<0||i>=255||list.includes(i))return null
-  list.push(i);p=read(32+43*i)
- }
- return list
-}
-function select(c){city=c;render();window.scrollTo(0,0)}
-$('all').onclick=()=>select(-1)
-for(let i=0;i<41;i++)button($('cities'),String(i+1).padStart(2,'0'),()=>select(i))
-function render(){
- $('source').textContent=name+'　'+read(12)+' 年'+(demo?' · 示範資料':'')+(stack.length?' · '+stack.length+' 次修改':'')
- $('undo').disabled=!stack.length;$('save').disabled=demo
- $('keep').disabled=demo||!db
- $('all').className=city<0?'on':''
- Array.from($('cities').children).forEach((b,i)=>b.className=city===i?'on':'')
- $('heading').textContent=city<0?'全部武將':'第 '+(city+1)+' 城'
- const list=roster(city),el=$('army');el.replaceChildren();$('total').textContent=''
- if(!list){el.textContent='這座城的武將鏈結異常，已停止讀取。';return}
- if(!list.length){el.textContent='此城沒有駐軍。';return}
- $('total').textContent=list.length+' 人　共 '+fmt(list.reduce((s,i)=>s+troops(i),0))+' 兵'
- for(const i of list){
-  const b=button(el,'武將 '+String(i).padStart(3,'0'),()=>edit(i))
-  const old=original[at(i)]+256*original[at(i)+1]
-  if(old!==troops(i))b.className='edited'
-  const n=document.createElement('strong');n.textContent=fmt(troops(i))+' 兵';b.append(n)
-  const note=document.createElement('small');note.textContent=old===troops(i)?'點選修改 ›':'原有 '+fmt(old);b.append(note)
- }
-}
-function edit(i){
- index=i;draft=String(troops(i));fresh=true
- $('title').textContent='武將 '+i+' · 兵力';show();$('panel').showModal()
-}
-function show(){
- $('value').textContent=fmt(+draft);$('apply').disabled=+draft>10000||+draft===troops(index)
- $('hint').textContent=+draft>10000?'超過上限，請重新輸入':'原有 '+fmt(troops(index))+' 兵　可輸入 0 至 10,000'
-}
-function key(k){
- if(k==='max')draft='10000'
- else if(k==='清除')draft='0'
- else if(k==='⌫')draft=draft.slice(0,-1)||'0'
- else if(k.length>1)draft=String(Math.max(0,Math.min(10000,+draft+Number(k))))
- else if(fresh||draft.length<5)draft=String(Number((fresh?'':draft)+k))
- fresh=false;show()
-}
-for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>key(b.dataset.key)
-for(const k of [...'123456789','清除','0','⌫'])button($('keys'),k,()=>key(k))
-$('cancel').onclick=()=>$('panel').close()
-$('apply').onclick=()=>{stack.push([index,troops(index)]);view.setUint16(at(index),+draft,true);exported=false;$('panel').close();render()}
-$('undo').onclick=()=>{const [i,t]=stack.pop();view.setUint16(at(i),t,true);exported=false;render()}
-$('file').onchange=async e=>{
- const f=e.target.files[0];if(!f)return;e.target.value=''
- if(!demo&&stack.length&&!exported&&!confirm('放棄未匯出的修改？'))return
- try{
-  if(f.size!==30752)throw Error()
-  const bytes=new Uint8Array(await f.arrayBuffer())
-  if(!valid(bytes))throw Error()
-  load(bytes,f.name);$('info').textContent='已開啟，修改後請儲存或匯出。'
- }catch{$('warn').textContent='無法辨識，請選此版本的 SAV、SAV1 或 Game.dat。原資料已保留。'}
-}
-$('save').onclick=()=>{
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}))
- a.download='SAVEDIT';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);exported=true
-}
-const sample=new Uint8Array(30752),w=new DataView(sample.buffer)
-w.setUint16(12,196,true)
-for(let i=0;i<255;i++){
- w.setUint16(at(i),100*(1+(i*37+28)%100),true)
- if(i<41)w.setUint16(0x2d8e+35*i,88+43*i,true)
- if(i+41<255)w.setUint16(32+43*i,88+43*(i+41),true)
-}
-let db, saved
-function valid(bytes){
- return bytes instanceof Uint8Array && bytes.length===30752 && String.fromCharCode(...bytes.slice(0,11))==='1990.02.19\0'
-}
-function localDraft(action,record){
- return new Promise((resolve,reject)=>{
-  const tx=db.transaction('draft',action==='get'?'readonly':'readwrite')
-  const store=tx.objectStore('draft')
-  const request=action==='put'?store.put(record,1):store[action](1)
-  tx.oncomplete=()=>resolve(request.result)
-  tx.onabort=()=>reject(tx.error)
- })
-}
-function updateDraft(record){
- saved=record
- $('resume').disabled=$('remove').disabled=!saved
- $('resume').textContent=saved?'繼續草稿 · '+saved.name:'繼續草稿'
- $('keep').disabled=demo||!db
-}
-function storageError(){
- $('info').textContent='無法存取草稿，請匯出副本。'
-}
-async function initStorage(){
- try{
-  db=await new Promise((resolve,reject)=>{
-   const request=indexedDB.open('san2web',1)
-   request.onupgradeneeded=()=>request.result.createObjectStore('draft')
-   request.onsuccess=()=>resolve(request.result)
-   request.onerror=()=>reject(request.error)
-  })
-  const record=await localDraft('get')
-  updateDraft(valid(record?.bytes)?record:null)
- }catch{storageError()}
-}
-$('keep').onclick=async()=>{
- if(demo||!db||saved&&!confirm('覆蓋本機現有草稿？'))return
- const record={name,bytes:data.slice()}
- try{
-  await localDraft('put',record)
-  updateDraft(record)
-  $('info').textContent='已儲存一份本機草稿。'
- }catch{storageError()}
-}
-$('resume').onclick=()=>{
- if(!saved||!demo&&stack.length&&!exported&&!confirm('放棄畫面上的修改並載入草稿？'))return
- load(saved.bytes.slice(),saved.name)
- $('info').textContent='已載入草稿，復原紀錄重新開始。'
-}
-$('remove').onclick=async()=>{
- if(!confirm('刪除此裝置上的草稿？目前畫面不會改變。'))return
- try{
-  await localDraft('delete')
-  updateDraft(null)
-  $('info').textContent='已刪除草稿。'
- }catch{storageError()}
-}
-load(sample,'練習局',true)
-initStorage()
-if('serviceWorker' in navigator){
- navigator.serviceWorker.register('./sw.js')
-  .then(()=>navigator.serviceWorker.ready)
-  .then(()=>{$('offline').textContent='可離線開啟'})
-  .catch(()=>{$('offline').textContent='需連線開啟'})
-}
-</script>
+<script src="./editor.js"></script>
+<script src="./cloud.js"></script>
 </html>

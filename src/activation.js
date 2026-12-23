@@ -1,0 +1,1 @@
+export const activationDigest = "7962b3e6f6de13f183855bb61ab1c955377dbc9b689e293c8b21030c4ed1b448"
