@@ -49,7 +49,7 @@ function cell(i){
  }
  return poly.map(p=>p.map(n=>n.toFixed(1)).join(',')).join(' ')
 }
-const palette=['#96adc8','#92bf9e','#dea18a','#e4c074','#c9a6c4','#adbb84','#97c6c4','#d2ae83','#98b4ac','#b9afce','#db9d99','#c5c478','#b1c9dd','#cfb8a1','#b4bdc4','#98c7d1']
+const palette=['#2865ba','#279856','#d84031','#ffcb41','#9557bd','#3dbcd8','#e77c2d','#c94c97','#536278','#88b734','#83502d','#008582','#8b2537','#cb99f3','#277d9b','#d5b47c']
 const svgNS='http://www.w3.org/2000/svg'
 function svg(parent,tag,attrs,text=''){
  const el=document.createElementNS(svgNS,tag)
@@ -61,6 +61,17 @@ function svg(parent,tag,attrs,text=''){
 function buildAtlas(){
  const land=$('districts'),markers=$('markers')
  land.replaceChildren();markers.replaceChildren()
+ $('legend').replaceChildren()
+ const owners=new Set()
+ for(let i=0;i<41;i++){
+  const o=data[0x2d8c+35*i+16]
+  if(owners.has(o))continue
+  owners.add(o)
+  const label=button($('legend'),ruler(i),()=>select(i))
+  const dot=document.createElement('span')
+  dot.className='swatch';dot.style.background=palette[o]||'#ded8bd'
+  label.prepend(dot)
+ }
  for(let i=0;i<41;i++){
   const [x,y]=point(i)
   const fill=palette[data[0x2d8c+35*i+16]]||'#ded8bd'

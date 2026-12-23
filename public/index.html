@@ -61,7 +61,7 @@ dialog form .primary{width:100%;margin:10px 0}
 #atlas{width:100%;display:block;touch-action:manipulation}
 #atlas.zoomed{width:max(960px,160%);max-width:none}
 #atlas [data-city]{cursor:pointer}
-#districts polygon.selected{fill:#ebc06c}
+
 #markers circle{fill:#fdf7e3;stroke:#35594c;stroke-width:1.4}
 #markers text{pointer-events:none;fill:#203c36}
 #markers .selected circle,#markers g:focus-visible circle{fill:#923e28;stroke:#fff7cf;stroke-width:2}
@@ -83,8 +83,32 @@ dialog form .primary{width:100%;margin:10px 0}
 }
 @media(max-width:380px){#army .slot{float:none;display:block}#army .officer{font-size:18px}}
 </style>
+<link rel="stylesheet" href="./play.css">
 <header><b>軍務簿</b><nav><button id="auth">註冊／登入</button><button id="options">設定</button></nav></header>
 <main>
+<section id="play" aria-label="原版遊戲">
+ <div class="row" id="gameTools">
+  <strong>三國志 II</strong>
+  <div class="row">
+   <label id="install">匯入遊戲包<input type="file" id="archive" accept=".zip" hidden></label>
+   <button id="boot" class="primary" disabled>啟動原版</button>
+   <button id="hold" hidden>暫停</button>
+   <button id="stop" hidden>結束</button>
+   <button id="toEditor">修改器</button>
+  </div>
+ </div>
+ <p id="gameStatus" role="status">首次請選擇本機的 SAN2-Play.zip 或 IPAD.zip。遊戲檔只在這部裝置使用。</p>
+ <div id="console" hidden>
+  <div id="screenBox"><canvas id="screen" width="640" height="400" aria-label="原版 DOS 畫面"></canvas></div>
+  <div id="pad">
+   <div id="shortcuts"></div>
+   <div id="basic"></div>
+   <details id="moreKeys"><summary>數字、方向與文字鍵</summary><div id="numbers"></div><div id="letters"></div></details>
+  </div>
+ </div>
+</section>
+<div class="row" id="editorBar"><strong>存檔修改器</strong><button id="backGame">返回遊戲</button><button id="playSave" hidden>用此進度開局</button></div>
+
 <div id="status"><strong id="source"></strong><small id="offline">本機處理</small></div>
 <div id="tools" class="row">
 <label>匯入存檔<input id="file" type="file" hidden></label>
@@ -108,6 +132,10 @@ dialog form .primary{width:100%;margin:10px 0}
 </dialog>
 <dialog id="settings">
 <div class="row"><h2>設定</h2><button id="closeSettings">完成</button></div>
+<label>遊戲音量<input id="volume" type="range" min="0" max="100" value="50"></label>
+<label>靜音<input type="checkbox" id="silent"></label>
+<label>略過片頭<input type="checkbox" id="fastIntro" checked></label>
+<button id="forget" hidden>移除本機遊戲包</button>
 <label id="adminSettings" hidden>開放雲端存檔與註冊<input id="cloudToggle" type="checkbox"></label>
 <p id="availability"></p>
 <p>匯入與匯出只在本機處理。按「儲存至雲端」才會傳送存檔。每個帳號保留一份最新進度。</p>
@@ -147,7 +175,7 @@ dialog form .primary{width:100%;margin:10px 0}
 </div>
 <div class="row"><small>點城查看駐軍 · 地形與分界為示意</small><button id="zoom">放大</button></div>
 </div>
-<div id="cities" hidden></div>
+<div id="legend"></div><div id="cities" hidden></div>
 </aside>
 <section><div class="row"><h2 id="heading"></h2><span id="total"></span></div>
 <span id="faction"></span><p id="rosterNote"></p>
@@ -160,4 +188,9 @@ dialog form .primary{width:100%;margin:10px 0}
 <script src="./atlas.js"></script>
 <script src="./editor.js"></script>
 <script src="./cloud.js"></script>
+<script src="./runtime/fflate.js"></script>
+<script src="./runtime/emulators.js"></script>
+<script src="./gamefiles.js"></script>
+<script src="./dos.js"></script>
+<script src="./play.js"></script>
 </html>

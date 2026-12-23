@@ -1,0 +1,45 @@
+#play{margin:16px 0 20px;padding:16px;border-radius:18px;background:#102e2a;color:#f7edcf}
+#play p{color:#d8e4d8;margin:10px 0 0}
+#play button,#play label{color:#f7f4e3;border-color:#739084;background:#21453e;min-height:46px;padding:8px 12px}
+#play .primary,#play button.on{background:#f7d486;color:#193b34}
+#play #install{border-style:dashed}
+#gameTools strong{letter-spacing:.12em;font:700 24px serif}
+#console{display:grid;gap:14px;grid-template-columns:minmax(0,2fr) minmax(265px,1fr);margin-top:14px}
+#screenBox{align-self:start;background:black;position:sticky;top:6px;border-radius:6px;overflow:hidden}
+#screen{width:100%;display:block;aspect-ratio:4/3;image-rendering:pixelated;touch-action:manipulation}
+#pad{min-width:0}
+#pad button{font-size:16px;min-width:0;padding:6px 4px;overflow-wrap:anywhere}
+#shortcuts,#basic,#numbers,#letters{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+#shortcuts:empty{display:none}
+#shortcuts.wide{grid-template-columns:repeat(2,1fr)}
+#shortcuts.commands{grid-template-columns:repeat(4,1fr)}
+#shortcuts .long{grid-column:1/-1}
+#numbers{grid-template-columns:repeat(4,1fr)}
+#letters{grid-template-columns:repeat(6,1fr)}
+#moreKeys summary{cursor:pointer;padding:12px 0}
+#editorBar{border-top:1px solid #ccc7b8;padding-top:14px}
+#editorBar strong{margin-right:auto}
+#volume{width:52%}
+#legend{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+#legend button{min-height:42px;font-size:15px;padding:5px 8px}
+.swatch{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid #0003}
+#districts polygon.selected{stroke:#151b24;stroke-width:3}
+@media(max-width:900px) and (orientation:portrait){
+ #console{display:block}
+ #screenBox{position:relative;top:0;margin-bottom:10px}
+ #shortcuts.commands{grid-template-columns:repeat(5,1fr)}
+}
+@media(max-width:560px){
+ #play{margin:8px -1% 16px;padding:9px}
+ #play #gameTools button,#play label{padding:7px 9px;font-size:15px}
+ #pad button{font-size:15px}
+ #shortcuts.commands{grid-template-columns:repeat(4,1fr)}
+ #gameTools strong{font-size:20px}
+}
+@media(orientation:landscape) and (max-height:600px){
+ #console{grid-template-columns:minmax(0,1fr) minmax(240px,40%);gap:8px}
+ #screen{max-height:95dvh}
+ #screenBox{max-width:126dvh}
+ #pad button{min-height:42px;font-size:14px}
+ #shortcuts.commands{grid-template-columns:repeat(3,1fr)}
+}

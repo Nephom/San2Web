@@ -33,6 +33,7 @@ function render(){
  $('source').textContent=name+'　'+read(12)+' 年'+(demo?' · 示範資料':'')+(stack.length?' · '+stack.length+' 次修改':'')
  $('undo').disabled=!stack.length;$('save').disabled=demo
  $('upload').disabled=demo
+ $('playSave').hidden=demo
  $('all').className=city<0?'on':''
  Array.from($('cities').children).forEach((b,i)=>b.className=city===i?'on':'')
  highlightCity()

@@ -1,0 +1,322 @@
+'use strict'
+const screenCanvas=$('screen'),ctx=screenCanvas.getContext('2d',{alpha:false})
+const noteGame=text=>{$('gameStatus').textContent=text}
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+let files=null,ci=null,frame=null,stage='',paused=false,sending=false
+let audio,master,nextSound=0,paint=false,initial=true,requestedSave=null
+let chosenScenario=0,saveNumber=0,starting=false,observed='',stableAt=0
+const labels={
+ start:['開始新遊戲','裝入數據','結束'],
+ scenario:['189 董卓進洛陽','194 奪權競爭','201 劉備時期','208 曹操篡位','215 三國鼎立','220 三方競爭'],
+ level:['初級','中級','高級'], history:['史實方式','虛構方式'],
+ commands:['休息','遷移','補給','作戰','軍事','人事','外交','間諜','觀看','開墾','治水','獎賞','供給','商人','徵稅','地圖','代理','棄守','建言','其他'],
+ other:['等待','圖示','音樂','音效','暫存','觀戰','停止','終了']
+}
+const options={
+ start:'選擇開始新遊戲，或載入已匯入的存檔。',scenario:'選擇劇本',players:'選擇玩家人數',lords:'直接點選原版畫面上的君主肖像，或點下方君主姓名。',level:'遊戲等級',history:'遊戲類型',watch:'觀看其他勢力的戰爭？',confirm:'確認開局設定？',
+ commands:'選擇指令。要修改兵力，點「暫存到修改器」。',other:'其他指令',save:'選擇暫存到修改器，或自行輸入檔名。',load:'可從修改器匯入存檔後讀取。'
+}
+function showFiles(){
+ $('boot').disabled=!files||starting
+ $('forget').hidden=!files||!!ci
+ $('install').hidden=!!ci||starting
+ $('playSave').disabled=!files||starting
+}
+async function installGame(bytes,remember){
+ const parsed=await readPackage(bytes)
+ files=parsed
+ showFiles()
+ noteGame('原版已就緒。按「啟動原版」開局；要讀取進度，先匯入存檔。')
+ if(remember){
+  // Persist only the verified game files, never private saves from a mixed ZIP.
+  try{await library('put',fflate.zipSync(parsed,{level:0}))}
+  catch{noteGame('本次可以遊玩，但瀏覽器未能保留遊戲包。')}
+ }
+}
+$('archive').onchange=async e=>{
+ const file=e.target.files[0];e.target.value=''
+ if(!file)return
+ try{
+  if(file.size>8000000)throw Error('遊戲包大小不符。')
+  await installGame(new Uint8Array(await file.arrayBuffer()),true)
+ }catch(err){noteGame('無法匯入遊戲包。'+err.message)}
+}
+$('forget').onclick=async()=>{
+ if(ci||!confirm('從這部裝置移除遊戲包？雲端進度會保留。'))return
+ try{await library('delete');files=null;showFiles();noteGame('已移除遊戲包。')}
+ catch{noteGame('無法移除遊戲包。')}
+}
+showFiles()
+library('get').then(bytes=>{if(bytes&&!files)return installGame(bytes,false)}).catch(()=>noteGame('請重新匯入本機遊戲包。'))
+
+for(const id of ['volume','silent','fastIntro']){
+ const el=$(id)
+ try{
+  const old=localStorage.getItem('game.'+id)
+  if(old!==null){if(id==='volume')el.value=old;else el.checked=old==='true'}
+ }catch{}
+ el.oninput=()=>{
+  try{localStorage.setItem('game.'+id,id==='volume'?el.value:el.checked)}catch{}
+  adjust()
+ }
+}
+function adjust(){
+ if(master)master.gain.value=$('silent').checked||paused?0:Number($('volume').value)/100
+}
+async function enableAudio(){
+ if(!audio){
+  audio=new AudioContext()
+  master=audio.createGain();master.connect(audio.destination);adjust()
+ }
+ await audio.resume()
+}
+function playAudio(samples){
+ if(!audio||paused||audio.state!=='running'||!samples.length||!ci)return
+ const rate=ci.soundFrequency()
+ if(!rate||nextSound>audio.currentTime+.35)return
+ const buffer=audio.createBuffer(1,samples.length,rate)
+ buffer.copyToChannel(samples,0)
+ const source=audio.createBufferSource();source.buffer=buffer;source.connect(master)
+ if(nextSound<audio.currentTime)nextSound=audio.currentTime+.055
+ source.start(nextSound);nextSound+=buffer.duration
+}
+function paintFrame(rgb,rgba){
+ if(!ci)return
+ const width=ci.width(),height=ci.height()
+ if(!width||!height||(!rgb&&!rgba))return
+ if(frame?.width!==width||frame.height!==height){
+  screenCanvas.width=width;screenCanvas.height=height
+  frame=ctx.createImageData(width,height)
+ }
+ if(rgba)frame.data.set(rgba)
+ else{
+  const pixels=frame.data
+  for(let i=0,j=0;i<rgb.length;i+=3,j+=4){
+   pixels[j]=rgb[i];pixels[j+1]=rgb[i+1];pixels[j+2]=rgb[i+2];pixels[j+3]=255
+  }
+ }
+ if(!paint){
+  paint=true
+  requestAnimationFrame(()=>{paint=false;if(frame)ctx.putImageData(frame,0,0)})
+ }
+}
+async function press(keys){
+ if(!ci||paused||sending)return
+ const active=ci
+ sending=true
+ try{
+  for(const key of keys){
+   if(active!==ci||paused)return
+   ci.simulateKeyPress(key)
+   await delay(85)
+  }
+ }finally{sending=false}
+}
+const chars=str=>Array.from(str,x=>x.charCodeAt(0))
+function choose(n){
+ if(stage==='scenario')chosenScenario=n-1
+ return press([...chars(String(n)),257])
+}
+function gameButton(id,title,run,style){
+ const el=button($(id),title,run)
+ if(style)el.className=style
+ return el
+}
+for(const [title,key] of [['確定',257],['取消',256],['繼續',32],['是',89],['否',78],['退格',259]]){
+ gameButton('basic',title,()=>press([key]),key===257?'primary':'')
+}
+for(const key of '1234567890')gameButton('numbers',key,()=>press(chars(key)))
+for(const [title,key] of [['↑',265],['↓',264],['←',263],['→',262],['Tab',258],['.',46]])gameButton('numbers',title,()=>press([key]))
+for(const key of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')gameButton('letters',key,()=>press(chars(key)))
+for(let i=1;i<=12;i++)gameButton('letters','F'+i,()=>press([289+i]))
+function lordCount(){return Math.min(12,files['SCENARIO.DAT'][chosenScenario*13231+5]+1)}
+function drawControls(){
+ const panel=$('shortcuts')
+ panel.replaceChildren();panel.className=''
+ if(stage==='scenario')panel.className='wide'
+ if(stage==='commands')panel.className='commands'
+ const add=(label,fn,style)=>gameButton('shortcuts',label,fn,style)
+ if(stage==='commands'||stage==='other'||stage==='save')add('暫存到修改器',saveFromGame,'primary long')
+ if(labels[stage]){
+  labels[stage].forEach((label,i)=>{
+   const n=stage==='commands'?i:i+1
+   add(stage==='commands'?n+' '+label:label,()=>choose(n))
+  })
+ }else if(stage==='players'){
+  for(let i=1;i<=lordCount();i++)add(i+' 人',()=>choose(i))
+  add('觀看電腦對戰',()=>choose(0),'long')
+ }else if(stage==='lords'){
+  const scenario=files['SCENARIO.DAT']
+  const offset=chosenScenario*13231
+  const count=lordCount()
+  for(let i=0;i<count;i++){
+   const p=offset+scenario[offset+0x2af2+i*41]+256*scenario[offset+0x2af3+i*41]-38
+   let text=''
+   for(let j=0;j<6&&scenario[p+j];j+=2)text+=hanzi[scenario[p+j]*256+scenario[p+j+1]]||'□'
+   add((i+1)+' '+(i===count-1?'新諸侯':text.replace('趙范','趙範')),()=>choose(i+1))
+  }
+  if(count>6)add('下一頁',()=>choose(0),'long')
+ }else if(stage==='confirm'||stage==='watch'){
+  add(stage==='confirm'?'開始遊戲':'觀看',()=>press([89]),'primary long')
+  add(stage==='confirm'?'重新選擇':'略過',()=>press([78]),'long')
+ }else if(stage==='load'){
+  add('讀取修改器的進度',loadIntoGame,'primary long')
+ }else if(initial)add('跳過片頭',()=>press([257]),'long')
+ else{
+  for(let i=1;i<=9;i++)add(String(i),()=>choose(i))
+  add('0',()=>choose(0))
+ }
+}
+function pauseGame(value){
+ if(!ci)return
+ paused=value
+ if(value)ci.pause();else{ci.resume();nextSound=0;enableAudio().catch(()=>{})}
+ adjust()
+ $('hold').textContent=paused?'繼續遊戲':'暫停'
+ $('pad').inert=paused||transfer
+}
+$('hold').onclick=()=>pauseGame(!paused)
+$('toEditor').onclick=()=>{
+ if(transfer)return
+ if(ci&&!paused&&['commands','other','save'].includes(stage))return saveFromGame()
+ if(ci){pauseGame(true);$('info').textContent='遊戲已暫停。要取出目前進度，請返回遊戲，在主指令畫面點「暫存到修改器」。'}
+ $('editorBar').scrollIntoView()
+}
+$('backGame').onclick=()=>{
+ if(ci)pauseGame(false)
+ $('play').scrollIntoView()
+}
+async function stopGame(){
+ const current=ci;ci=null
+ paused=false;frame=null;initial=true;requestedSave=null;stage='';observed=''
+ $('pad').inert=false
+ $('console').hidden=$('hold').hidden=$('stop').hidden=true
+ $('boot').hidden=false
+ $('hold').textContent='暫停'
+ if(current)await current.exit().catch(()=>{})
+ showFiles();noteGame('已結束遊戲。')
+}
+$('stop').onclick=()=>{if(confirm('結束原版？未暫存的進度將消失。'))stopGame()}
+async function bootGame(save){
+ if(!files||starting)return
+ if(ci&&!confirm('使用這份進度重新啟動？原版內未暫存的變更會消失。'))return
+ starting=true
+ try{
+  const sound=enableAudio().catch(()=>null)
+  if(ci)await stopGame()
+  requestedSave=save;initial=true;chosenScenario=0;nextSound=0;saveNumber=0
+  showFiles();noteGame('載入原版引擎中…')
+  await sound
+  ci=await launch(files)
+  ci.events().onFrame(paintFrame)
+  ci.events().onSoundPush(playAudio)
+  frame=await ci.screenshot().catch(()=>null)
+  if(frame){screenCanvas.width=frame.width;screenCanvas.height=frame.height;ctx.putImageData(frame,0,0)}
+  $('console').hidden=$('hold').hidden=$('stop').hidden=false
+  $('boot').hidden=true
+  drawControls();noteGame('原版啟動中。點畫面可繼續。')
+  $('play').scrollIntoView()
+  const active=ci
+  if($('fastIntro').checked||requestedSave)setTimeout(()=>{
+   if(active===ci&&initial&&stage===''&&!paused)press([257])
+  },1800)
+ }catch(e){
+  await stopGame()
+  noteGame('啟動失敗，請重新整理後再試。'+e.message)
+ }finally{starting=false;showFiles()}
+}
+$('boot').onclick=()=>bootGame(null)
+$('playSave').onclick=()=>{if(!demo)bootGame(data.slice())}
+async function waitForStage(expected,active){
+ const until=Date.now()+5500
+ while(ci===active&&!paused&&Date.now()<until){
+  if(stage===expected&&detect(frame)===expected&&!sending)return
+  await delay(80)
+ }
+ throw Error('畫面已變更，已停止自動操作。')
+}
+let transfer=false
+function setTransfer(value){
+ transfer=value
+ $('pad').inert=value||paused
+ for(const id of ['hold','toEditor','stop','playSave','backGame'])$(id).disabled=value
+}
+async function saveFromGame(){
+ if(transfer||!ci||paused||sending)return
+ if(!demo&&!exported&&!confirm('以遊戲進度取代修改器尚未匯出的變更？'))return
+ const active=ci
+ setTransfer(true)
+ try{
+  if(stage==='commands'){await choose(19);await waitForStage('other',active)}
+  if(stage==='other'){await choose(5);await waitForStage('save',active)}
+  await waitForStage('save',active)
+  const filename='WEB'+String(++saveNumber).padStart(4,'0')
+  await press([...chars(filename),257])
+  await waitForStage('other',active)
+  const bytes=await active.fsReadFile(filename)
+  if(!valid(bytes)||active!==ci)throw Error('存檔格式不符。')
+  load(bytes.slice(),'SAV')
+  exported=false
+  pauseGame(true)
+  $('info').textContent='已取出原版暫存。修改後可用此進度開局、匯出或儲存至雲端。'
+  $('editorBar').scrollIntoView()
+ }catch(error){noteGame('尚未取出存檔。'+error.message)}
+ finally{setTransfer(false)}
+}
+async function loadIntoGame(){
+ if(transfer||!ci||paused||sending)return
+ const bytes=requestedSave||(!demo&&data.slice())
+ if(!bytes){noteGame('請先到修改器匯入存檔。');return}
+ const active=ci
+ setTransfer(true)
+ try{
+  await active.fsWriteFile('RESUME',bytes.slice())
+  await waitForStage('load',active)
+  requestedSave=null
+  await press([...chars('RESUME'),257])
+ }catch(error){noteGame('未載入進度。'+error.message)}
+ finally{setTransfer(false)}
+}
+function checkDisplay(){
+ if(!ci||paused||sending)return
+ const now=performance.now(),next=detect(frame)
+ if(next!==observed){observed=next;stableAt=now;return}
+ if(stage===next||now-stableAt<100)return
+ stage=next
+ if(stage==='prompt'&&initial){
+  initial=false
+  press([257])
+  return
+ }
+ if(stage==='start')initial=false
+ if(stage==='start'&&requestedSave){choose(2);return}
+ if(stage==='load'&&requestedSave){loadIntoGame();return}
+ drawControls()
+ noteGame(options[stage]||'點畫面繼續。數字捷徑會自動確認，輸入多位數請展開按鍵。')
+}
+setInterval(checkDisplay,90)
+screenCanvas.onclick=e=>{
+ if(!ci||paused||sending||transfer)return
+ const r=screenCanvas.getBoundingClientRect()
+ const x=(e.clientX-r.left)*640/r.width,y=(e.clientY-r.top)*400/r.height
+ if(stage==='start'&&y>=64&&y<256)return choose(1+Math.floor((y-64)/64))
+ if(stage==='scenario'&&y>=94&&y<286)return choose(1+Math.floor((y-94)/32))
+ if(stage==='lords'&&x>=320&&x<608&&y>=25&&y<283){
+  const page=ink(frame.data,336,122,16,28)===2467506273?6:0
+  const slot=1+page+Math.floor((x-320)/96)+3*Math.floor((y-25)/129)
+  if(slot<=lordCount())return choose(slot)
+  return
+ }
+ if(stage==='commands'&&x>=304&&x<624&&y>=140&&y<268)return choose(4*Math.floor((x-304)/64)+Math.floor((y-140)/32))
+ if(stage==='other'&&x>=302&&x<622&&y>=294&&y<358)return choose(1+Math.floor((x-302)/80)+4*Math.floor((y-294)/32))
+ if(stage==='level'&&x>=304&&x<544&&y>=294&&y<328)return choose(1+Math.floor((x-304)/80))
+ if(stage==='history'&&x>=304&&x<530&&y>=294&&y<328)return choose(x<392?1:2)
+ if(!stage)press([257])
+}
+document.addEventListener('keydown',event=>{
+ if(event.target.closest('input,textarea,dialog')||!ci||paused||sending||transfer||event.metaKey||event.ctrlKey||event.altKey||document.querySelector('dialog[open]'))return
+ const code=({Escape:256,Enter:257,Tab:258,Backspace:259,ArrowRight:262,ArrowLeft:263,ArrowDown:264,ArrowUp:265})[event.key]||
+ (/^F([1-9]|1[0-2])$/.test(event.key)?289+Number(event.key.slice(1)):event.key.length===1?event.key.toUpperCase().charCodeAt(0):0)
+ if(code){event.preventDefault();ci.simulateKeyPress(code)}
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&ci&&!paused)pauseGame(true)})
