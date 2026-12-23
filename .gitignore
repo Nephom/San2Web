@@ -1,0 +1,14 @@
+.wrangler/
+node_modules/
+.DS_Store
+.env*
+.dev.vars*
+*.dat
+*.DAT
+*.exe
+*.EXE
+*.com
+*.COM
+*.F16
+*.zip
+SAV*

@@ -1,0 +1,29 @@
+// Cache the application shell only. User files never enter the request path.
+const prefix = 'san2web-shell-'
+const version = prefix + 'v1'
+const assets = ['/', '/manifest.webmanifest', '/icon.svg']
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(version).then(cache => cache.addAll(assets)))
+})
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith(prefix) && key !== version) await caches.delete(key)
+    }
+    await self.clients.claim()
+  })())
+})
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url)
+  if (event.request.method !== 'GET' || url.origin !== location.origin || !assets.includes(url.pathname)) return
+  event.respondWith((async () => {
+    const cache = await caches.open(version)
+    try {
+      const response = await fetch(event.request)
+      if (response.ok && !response.redirected) await cache.put(url.pathname, response.clone())
+      return response
+    } catch {
+      return (await cache.match(url.pathname)) || Response.error()
+    }
+  })())
+})
