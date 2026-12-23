@@ -1,6 +1,6 @@
 {
-  "name": "軍務簿 · San2Web",
-  "short_name": "軍務簿",
+  "name": "模擬遊戲網",
+  "short_name": "模擬遊戲網",
   "display": "standalone",
   "lang": "zh-Hant",
   "start_url": "./",

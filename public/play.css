@@ -43,3 +43,20 @@
  #pad button{min-height:42px;font-size:14px}
  #shortcuts.commands{grid-template-columns:repeat(3,1fr)}
 }
+
+#tools{margin:12px 0 8px}
+#cloud{margin:0}
+#status{padding:6px 0;margin-bottom:4px}
+#source:empty{display:none}
+#workspace{width:min(1160px,98vw);max-width:98vw;padding:0 16px 16px}
+#editorBar{position:sticky;top:0;z-index:2;background:#f6f3ea;padding:10px 0;border:0;border-bottom:1px solid #d8d5c9}
+#workspace aside{top:80px}
+#editStatus{margin:6px 0}
+@media(max-width:540px){
+ #workspace{padding:0 9px 12px}
+ #editorBar{gap:5px}
+ #editorBar button{padding:6px 8px;min-height:44px}
+ #editorTitle{width:100%}
+ #cloud button{flex:1;padding:6px}
+ #syncStatus{width:100%}
+}

@@ -1,11 +1,13 @@
 const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
-let free,data,view,original,stack,city,index,draft,fresh,name,demo,exported
+let free,data,view,original,stack,city,index,draft,fresh,name,exported=true,liveEdit=false
 const read=p=>view.getUint16(p,true),at=i=>50+43*i,troops=i=>read(at(i))
-function load(bytes,label,example=false){
- data=bytes;view=new DataView(bytes.buffer);original=bytes.slice();name=label;demo=example;stack=[];exported=true;city=0
+function load(bytes,label){
+ data=bytes;view=new DataView(bytes.buffer);original=bytes.slice();name=label;stack=[];exported=true
+ const current=(read(0x3362)-0x2dc4)/35
+ city=Number.isInteger(current)&&current>=0&&current<41?current:0
  free=freeChain()
  buildAtlas()
- $('warn').textContent=free.invalid?'回收串列異常，請先備份存檔。':''
+ $(liveEdit?'editStatus':'warn').textContent=free.invalid?'回收串列異常，請先備份存檔。':''
  render()
 }
 function button(el,text,click,active){
@@ -30,10 +32,10 @@ function select(c){
 $('all').onclick=()=>select(-1)
 for(let i=0;i<41;i++)button($('cities'),provinces[positions[i][2]]+' '+String(i+1).padStart(2,'0'),()=>select(i))
 function render(){
- $('source').textContent=name+'　'+read(12)+' 年'+(demo?' · 示範資料':'')+(stack.length?' · '+stack.length+' 次修改':'')
- $('undo').disabled=!stack.length;$('save').disabled=demo
- $('upload').disabled=demo
- $('playSave').hidden=demo
+ $('editorTitle').textContent=name+' · '+read(12)+' 年'
+ $('editUndo').disabled=!stack.length
+ $('commitLive').disabled=!stack.length
+ if(!liveEdit)showSaveTools()
  $('all').className=city<0?'on':''
  Array.from($('cities').children).forEach((b,i)=>b.className=city===i?'on':'')
  highlightCity()
@@ -74,19 +76,19 @@ for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>key(b.datas
 for(const k of [...'123456789','清除','0','⌫'])button($('keys'),k,()=>key(k))
 $('cancel').onclick=()=>$('panel').close()
 $('apply').onclick=()=>{stack.push([index,troops(index)]);view.setUint16(at(index),+draft,true);exported=false;$('panel').close();render()}
-$('undo').onclick=()=>{const [i,t]=stack.pop();view.setUint16(at(i),t,true);exported=false;render()}
+$('editUndo').onclick=$('undo').onclick=()=>{if(!stack?.length)return;const [i,t]=stack.pop();view.setUint16(at(i),t,true);exported=false;render()}
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;e.target.value=''
- if(!demo&&!exported&&!confirm('放棄未匯出的修改？'))return
+ if(data&&!exported&&!confirm('放棄未匯出的修改？'))return
  try{
   if(f.size!==30752)throw Error()
   const bytes=new Uint8Array(await f.arrayBuffer())
   if(!valid(bytes))throw Error()
-  load(bytes,f.name);$('info').textContent='已開啟，修改後請儲存或匯出。'
+  load(bytes,f.name);$('info').textContent='已匯入。點「讀取這份存檔」載入遊戲。'
  }catch{$('warn').textContent='無法辨識，請選此版本的 SAV、SAV1 或 Game.dat。原資料已保留。'}
 }
 $('save').onclick=async()=>{
- if(demo)return
+ if(!await prepareSave())return
  const fileName=/^(SAV[0-9]*|game\.dat)$/i.test(name)?name:'SAV'
  const blob=new Blob([data],{type:'application/octet-stream'})
  const current=data.slice()
@@ -110,9 +112,6 @@ $('save').onclick=async()=>{
   if(error.name!=='AbortError')$('warn').textContent='匯出失敗，請確認儲存位置。'
  }
 }
-const sample=new Uint8Array(30752),w=new DataView(sample.buffer)
-w.setUint16(12,196,true)
-practiceMap(w)
 let db, saved
 function valid(bytes){
  return bytes instanceof Uint8Array && bytes.length===30752 && String.fromCharCode(...bytes.slice(0,11))==='1990.02.19\0'
@@ -152,7 +151,7 @@ async function recoverLegacy(){
  }catch{}
 }
 setupAtlas()
-load(sample,'練習局',true)
+
 recoverLegacy()
 if('serviceWorker' in navigator){
  navigator.serviceWorker.register('./sw.js')

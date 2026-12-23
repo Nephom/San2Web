@@ -2,6 +2,7 @@
 const screenCanvas=$('screen'),ctx=screenCanvas.getContext('2d',{alpha:false})
 const noteGame=text=>{$('gameStatus').textContent=text}
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+let transfer=false
 let files=null,ci=null,frame=null,stage='',paused=false,sending=false
 let audio,master,nextSound=0,paint=false,initial=true,requestedSave=null
 let chosenScenario=0,saveNumber=0,starting=false,observed='',stableAt=0
@@ -14,13 +15,13 @@ const labels={
 }
 const options={
  start:'選擇開始新遊戲，或載入已匯入的存檔。',scenario:'選擇劇本',players:'選擇玩家人數',lords:'直接點選原版畫面上的君主肖像，或點下方君主姓名。',level:'遊戲等級',history:'遊戲類型',watch:'觀看其他勢力的戰爭？',confirm:'確認開局設定？',
- commands:'選擇指令。要修改兵力，點「暫存到修改器」。',other:'其他指令',save:'選擇暫存到修改器，或自行輸入檔名。',load:'可從修改器匯入存檔後讀取。'
+ commands:'點「修改器」可直接修改本局兵力。',other:'其他指令',save:'選擇取出存檔，或自行輸入檔名。',load:'可從修改器匯入存檔後讀取。'
 }
 function showFiles(){
  $('boot').disabled=!files||starting
  $('forget').hidden=!files||!!ci
  $('install').hidden=!!ci||starting
- $('playSave').disabled=!files||starting
+ showSaveTools()
 }
 async function installGame(bytes,remember){
  const parsed=await readPackage(bytes)
@@ -136,7 +137,8 @@ function drawControls(){
  if(stage==='scenario')panel.className='wide'
  if(stage==='commands')panel.className='commands'
  const add=(label,fn,style)=>gameButton('shortcuts',label,fn,style)
- if(stage==='commands'||stage==='other'||stage==='save')add('暫存到修改器',saveFromGame,'primary long')
+ if(stage==='commands'||stage==='other'||stage==='save')add('取出本局存檔',saveFromGame,'primary long')
+ if(inGame&&['commands','other'].includes(stage))add('修改器',openEditor,'primary long')
  if(labels[stage]){
   labels[stage].forEach((label,i)=>{
    const n=stage==='commands'?i:i+1
@@ -176,19 +178,100 @@ function pauseGame(value){
  $('pad').inert=paused||transfer
 }
 $('hold').onclick=()=>pauseGame(!paused)
-$('toEditor').onclick=()=>{
- if(transfer)return
- if(ci&&!paused&&['commands','other','save'].includes(stage))return saveFromGame()
- if(ci){pauseGame(true);$('info').textContent='遊戲已暫停。要取出目前進度，請返回遊戲，在主指令畫面點「暫存到修改器」。'}
- $('editorBar').scrollIntoView()
+let previousFile,wasPaused=false,inGame=false
+function showSaveTools(){
+ if(liveEdit)return
+ $('source').textContent=data?name+' · '+read(12)+' 年'+(stack.length?' · '+stack.length+' 次修改':''):''
+ $('undo').disabled=!stack?.length||transfer
+ $('playSave').hidden=!data
+ $('playSave').disabled=!files||starting||transfer
+ $('save').disabled=(!ci&&!data)||transfer
+ $('upload').disabled=busy||$('save').disabled
+ $('toEditor').disabled=(!ci&&!data)||starting||transfer||busy
+ $('toEditor').textContent=ci||!data?'修改器':'修改存檔'
 }
-$('backGame').onclick=()=>{
- if(ci)pauseGame(false)
- $('play').scrollIntoView()
+function liveRequest(active,changes){
+ return new Promise((resolve,reject)=>{
+  const {port1,port2}=new MessageChannel()
+  const timer=setTimeout(()=>{port1.close();reject(Error('修改器連線逾時，請重新整理網站。'))},3500)
+  port1.onmessage=event=>{
+   clearTimeout(timer);port1.close()
+   const {bytes,error}=event.data
+   if(error)reject(Error(error))
+   else resolve(bytes)
+  }
+  active.transport.sendMessageToServer('wc-san2',{
+   sessionId:active.transport.sessionId,port:port2,changes,expected:changes?original:null
+  },[port2])
+ })
+}
+function restoreFile(){
+ if(!liveEdit)return
+ liveEdit=false
+ ;({data,view,original,stack,city,name,free,exported}=previousFile)
+ previousFile=null
+ showSaveTools()
+}
+async function openEditor(){
+ if(transfer||busy||starting||$('workspace').open)return
+ if(ci){
+  if(!inGame){noteGame('請先進入本局的城市指令畫面，再點修改器。');return}
+  const active=ci
+  wasPaused=paused
+  setTransfer(true)
+  if(!paused)pauseGame(true)
+  try{
+   const bytes=await liveRequest(active)
+   if(ci!==active)throw Error('遊戲已結束。')
+   previousFile={data,view,original,stack,city,name,free,exported}
+   liveEdit=true
+   load(bytes,'本局')
+  }catch(error){
+   restoreFile()
+   if(!wasPaused&&ci===active)pauseGame(false)
+   noteGame(error.message)
+   return
+  }finally{setTransfer(false)}
+ }else if(!data)return
+ else{buildAtlas();render()}
+ $('commitLive').hidden=!liveEdit
+ $('backGame').textContent=liveEdit?'取消':'完成'
+ $('editStatus').textContent=free.invalid?'回收串列異常，請先備份存檔。':liveEdit?'已讀取目前回合。選武將改兵力，再點「寫回並繼續」。':'編輯本機存檔。完成後可匯出或讀取。'
+ $('workspace').showModal()
+ $('workspace').scrollTop=0
+}
+function closeEditor(applied=false){
+ if(liveEdit&&stack.length&&!applied&&!confirm('放棄這次尚未寫回的修改？'))return
+ $('workspace').close()
+ if(liveEdit){
+  restoreFile()
+  if(applied||!wasPaused)pauseGame(false)
+  noteGame(applied?'兵力已寫回本局。原版重繪時會更新顯示。':'已返回本局。')
+ }
+}
+$('toEditor').onclick=openEditor
+$('backGame').onclick=()=>closeEditor()
+$('workspace').oncancel=e=>{e.preventDefault();if(!transfer)closeEditor()}
+$('commitLive').onclick=async()=>{
+ if(!liveEdit||transfer||!ci)return
+ setTransfer(true)
+ $('commitLive').disabled=$('editUndo').disabled=true
+ $('layout').inert=true
+ try{
+  const changes=Array.from(new Set(stack.map(([slot])=>slot)),slot=>[slot,troops(slot)])
+  const bytes=await liveRequest(ci,changes)
+  if(!bytes.every((v,i)=>v===data[i]))throw Error('本局資料有變動，請重新確認兵力。')
+  closeEditor(true)
+ }catch(error){$('editStatus').textContent=error.message}
+ finally{
+  $('layout').inert=false
+  setTransfer(false)
+  if(liveEdit)render()
+ }
 }
 async function stopGame(){
  const current=ci;ci=null
- paused=false;frame=null;initial=true;requestedSave=null;stage='';observed=''
+ inGame=false;paused=false;frame=null;initial=true;requestedSave=null;stage='';observed=''
  $('pad').inert=false
  $('console').hidden=$('hold').hidden=$('stop').hidden=true
  $('boot').hidden=false
@@ -226,7 +309,7 @@ async function bootGame(save){
  }finally{starting=false;showFiles()}
 }
 $('boot').onclick=()=>bootGame(null)
-$('playSave').onclick=()=>{if(!demo)bootGame(data.slice())}
+$('playSave').onclick=()=>{if(data)bootGame(data.slice())}
 async function waitForStage(expected,active){
  const until=Date.now()+5500
  while(ci===active&&!paused&&Date.now()<until){
@@ -235,15 +318,28 @@ async function waitForStage(expected,active){
  }
  throw Error('畫面已變更，已停止自動操作。')
 }
-let transfer=false
 function setTransfer(value){
  transfer=value
  $('pad').inert=value||paused
  for(const id of ['hold','toEditor','stop','playSave','backGame'])$(id).disabled=value
+ $('file').disabled=value||busy
+ $('auth').disabled=value||busy
+ $('download').disabled=value||busy||!state?.revision
+ showSaveTools()
+}
+async function prepareSave(){
+ if(!ci)return !!data
+ return saveFromGame()
 }
 async function saveFromGame(){
- if(transfer||!ci||paused||sending)return
- if(!demo&&!exported&&!confirm('以遊戲進度取代修改器尚未匯出的變更？'))return
+ if(transfer||liveEdit||!ci||sending||paused||!['commands','other','save'].includes(stage)||detect(frame)!==stage){
+  $('warn').textContent='請先回到遊戲的主指令畫面並解除暫停，再儲存本局。'
+  noteGame($('warn').textContent)
+  return false
+ }
+ if(data&&!exported&&stack.length&&!confirm('以遊戲進度取代修改器尚未匯出的變更？'))return false
+ $('warn').textContent=''
+ $('info').textContent='正在讀取本局存檔…'
  const active=ci
  setTransfer(true)
  try{
@@ -257,16 +353,16 @@ async function saveFromGame(){
   if(!valid(bytes)||active!==ci)throw Error('存檔格式不符。')
   load(bytes.slice(),'SAV')
   exported=false
-  pauseGame(true)
-  $('info').textContent='已取出原版暫存。修改後可用此進度開局、匯出或儲存至雲端。'
-  $('editorBar').scrollIntoView()
- }catch(error){noteGame('尚未取出存檔。'+error.message)}
+  $('info').textContent='已取出本局存檔。可於頁首匯出或儲存至雲端。'
+  noteGame($('info').textContent)
+  return true
+ }catch(error){$('info').textContent='尚未取出存檔。'+error.message;noteGame($('info').textContent);return false}
  finally{setTransfer(false)}
 }
 async function loadIntoGame(){
  if(transfer||!ci||paused||sending)return
- const bytes=requestedSave||(!demo&&data.slice())
- if(!bytes){noteGame('請先到修改器匯入存檔。');return}
+ const bytes=requestedSave||(data&&data.slice())
+ if(!bytes){noteGame('請先在頁首匯入存檔。');return}
  const active=ci
  setTransfer(true)
  try{
@@ -283,6 +379,8 @@ function checkDisplay(){
  if(next!==observed){observed=next;stableAt=now;return}
  if(stage===next||now-stableAt<100)return
  stage=next
+ if(stage==='commands')inGame=true
+ if(['start','scenario','players','lords','load'].includes(stage))inGame=false
  if(stage==='prompt'&&initial){
   initial=false
   press([257])

@@ -47,7 +47,7 @@ async function operation(target,action){
  finally{
   busy=false
   for(const id of controls)$(id).disabled=false
-  $('upload').disabled=demo
+  showSaveTools()
   $('download').disabled=!state?.revision
  }
 }
@@ -66,11 +66,11 @@ function formMode(create){
 }
 $('auth').onclick=()=>{
  if(state?.account){
-  if(!demo&&!exported&&!confirm('登出將清除畫面上的修改，確定登出？'))return
+  if(data&&!exported&&!confirm('登出將清除畫面上的修改，確定登出？'))return
   operation('warn',async()=>{
    const next=await api('logout')
    display(next,true)
-   load(sample.slice(),'練習局',true)
+   data=null;stack=[];exported=true;showSaveTools()
    $('info').textContent='已登出。'
   })
  }else{
@@ -121,9 +121,10 @@ $('cloudToggle').onchange=()=>{
  })
 }
 $('upload').onclick=()=>operation('warn',async()=>{
- if(demo||!state?.account)return
+ if(!state?.account)return
  if(state.revision!==version)throw Error('其他裝置已有新版，請先匯出本機副本，再讀取雲端。')
  if(version&&!confirm('以目前進度覆蓋雲端存檔？'))return
+ if(!await prepareSave())return
  const current=data.slice()
  const next=await api('save',{account:state.account,revision:version,data:btoa(String.fromCharCode(...current))})
  display(next,true)
@@ -134,7 +135,7 @@ $('download').onclick=()=>operation('warn',async()=>{
  const result=await api('load',{account:state.account})
  const bytes=Uint8Array.from(atob(result.data),c=>c.charCodeAt(0))
  if(!valid(bytes))throw Error('雲端存檔格式不符，已保留畫面資料。')
- if(!demo&&!confirm('讀取雲端進度將取代目前畫面。確定繼續？'))return
+ if(data&&!confirm('讀取雲端進度將取代目前畫面。確定繼續？'))return
  delete result.data
  display(result,true)
  load(bytes,'SAV')

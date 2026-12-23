@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>軍務簿 · San2Web</title>
+<title>模擬遊戲網</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icon.svg">
 <meta name="theme-color" content="#173c36">
@@ -84,8 +84,18 @@ dialog form .primary{width:100%;margin:10px 0}
 @media(max-width:380px){#army .slot{float:none;display:block}#army .officer{font-size:18px}}
 </style>
 <link rel="stylesheet" href="./play.css">
-<header><b>軍務簿</b><nav><button id="auth">註冊／登入</button><button id="options">設定</button></nav></header>
+<header><b>模擬遊戲網</b><nav><button id="auth">註冊／登入</button><button id="options">設定</button></nav></header>
 <main>
+<div id="tools" class="row">
+<label>匯入存檔<input id="file" type="file" hidden></label>
+<button id="undo">復原</button><button id="save" class="primary">匯出存檔</button>
+</div>
+<div id="cloud" hidden>
+<div class="row"><button id="upload" class="primary">儲存至雲端</button><button id="download">讀取雲端</button><small id="syncStatus"></small></div>
+</div>
+<div class="row" id="status"><strong id="source"></strong><button id="playSave" hidden>讀取這份存檔</button><small id="offline">本機處理</small></div>
+<small id="info" role="status"></small>
+<div id="warn" role="alert"></div>
 <section id="play" aria-label="原版遊戲">
  <div class="row" id="gameTools">
   <strong>三國志 II</strong>
@@ -107,17 +117,6 @@ dialog form .primary{width:100%;margin:10px 0}
   </div>
  </div>
 </section>
-<div class="row" id="editorBar"><strong>存檔修改器</strong><button id="backGame">返回遊戲</button><button id="playSave" hidden>用此進度開局</button></div>
-
-<div id="status"><strong id="source"></strong><small id="offline">本機處理</small></div>
-<div id="tools" class="row">
-<label>匯入存檔<input id="file" type="file" hidden></label>
-<button id="undo">復原</button><button id="save" class="primary">匯出存檔</button>
-</div>
-<div id="cloud" hidden>
-<div class="row"><button id="upload" class="primary">儲存至雲端</button><button id="download">讀取雲端</button><small id="syncStatus"></small></div>
-</div>
-<small id="info" role="status">練習局可試改兵力。匯入自己的存檔後即可匯出。</small>
 <dialog id="account">
 <div class="row"><h2 id="authTitle">登入</h2><button id="cancelLogin">取消</button></div>
 <form id="credentials">
@@ -142,7 +141,9 @@ dialog form .primary{width:100%;margin:10px 0}
 <div id="legacy" hidden><p>此裝置有舊版草稿。</p><div class="row"><button id="resume">讀取舊草稿</button><button id="remove">刪除舊草稿</button></div></div>
 <p id="settingsError" role="alert"></p>
 </dialog>
-<div id="warn" role="alert"></div>
+<dialog id="workspace" aria-labelledby="editorTitle">
+<div class="row" id="editorBar"><strong id="editorTitle">修改器</strong><button id="editUndo">復原</button><button id="backGame">關閉</button><button class="primary" id="commitLive" hidden>寫回並繼續</button></div>
+<p id="editStatus" role="status"></p>
 <div id="layout"><aside>
 <div class="row" id="mapTabs"><button id="viewMap" class="on">勢力圖</button><button id="viewList">城池列表</button><button id="all">全部武將</button></div>
 <div id="mapView">
@@ -180,6 +181,7 @@ dialog form .primary{width:100%;margin:10px 0}
 <section><div class="row"><h2 id="heading"></h2><span id="total"></span></div>
 <span id="faction"></span><p id="rosterNote"></p>
 <div id="army"></div></section></div>
+</dialog>
 <dialog id="panel"><div class="row"><h2 id="title"></h2><button id="cancel">取消</button></div>
 <output id="value"></output><div class="row"><button data-key="-100">−100</button><button data-key="+100">＋100</button><button data-key="max">補滿</button></div>
 <p id="hint"></p><div class="keys" id="keys"></div><button class="primary" id="apply">套用修改</button></dialog>

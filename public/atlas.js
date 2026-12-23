@@ -124,23 +124,3 @@ function freeChain(){
  }
  return {slots,invalid:false}
 }
-function practiceMap(w){
- // Fictional deployment for the editable tutorial. No original save is bundled.
- const names='公孫瓚 趙雲 張遼 張郃 高覽 袁紹 顏良 孔融 曹操 董卓 呂布 李傕 張魯 馬騰 馬超 陶謙 袁術 紀靈 關羽 劉表 劉備 張飛 黃忠 孫策 孫權 周瑜 黃蓋 魯肅 劉璋 張任 諸葛亮 龐統 嚴顏 法正 魏延 姜維 太史慈 甘寧 周倉 馬岱 孟達 夏侯惇 夏侯淵 荀彧 郭嘉 孫堅 張昭 文醜 徐晃'.split(' ')
- const codes=new Map(Object.entries(hanzi).map(([num,ch])=>[ch,Number(num)]))
- const owners=[0,0,1,1,1,1,1,1,2,3,3,3,4,4,4,2,5,5,6,7,6,6,6,8,8,8,8,8,9,9,6,9,9,9,9,9,8,6,6,9,9]
- ;[0,5,8,9,13,16,20,19,23,28].forEach((i,j)=>w.setUint16(0x2afc+41*j,88+43*i,true))
- positions.forEach(([x,y,p],i)=>{
-  const base=0x2d8c+35*i
-  w.setUint16(base+2,88+43*i,true)
-  w.setUint8(base+16,owners[i])
-  w.setUint16(base+28,x/2,true);w.setUint16(base+30,y,true);w.setUint8(base+34,p)
- })
- names.forEach((name,i)=>{
-  w.setUint16(at(i),100*(1+(i*37+28)%100),true)
-  Array.from(name).forEach((ch,j)=>w.setUint16(60+43*i+2*j,codes.get(ch)||0xffff,false))
- })
- for(const chain of [[8,41,42,43,44],[23,45,46],[5,47],[0,48]]){
-  for(let j=1;j<chain.length;j++)w.setUint16(32+43*chain[j-1],88+43*chain[j],true)
- }
-}
