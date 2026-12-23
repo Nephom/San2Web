@@ -1,6 +1,6 @@
 // Cache the application shell only. User files never enter the request path.
 const prefix = 'san2web-shell-'
-const version = prefix + 'v8'
+const version = prefix + 'v9'
 const assets = ['/', '/manifest.webmanifest', '/icon.svg', '/fields.js', '/atlas.js', '/stats.js','/workbench.js','/editor.js', '/cloud.js','/play.css','/play.js','/dos.js','/gamefiles.js','/runtime/fflate.js','/runtime/emulators.js','/runtime/wdosbox.js','/runtime/wdosbox.wasm']
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(assets)))

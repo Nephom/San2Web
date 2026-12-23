@@ -4,6 +4,8 @@
 #play .primary,#play button.on{background:#f7d486;color:#193b34}
 #play #install{border-style:dashed}
 #gameTools strong{letter-spacing:.12em;font:700 24px serif}
+.gameTitle span{color:#f7d486;white-space:nowrap}
+.gameTitle small{display:block;margin-top:5px;color:#c5d8cf;font-size:13px;line-height:1.5;text-wrap:balance}
 #console{display:grid;gap:14px;grid-template-columns:minmax(0,2fr) minmax(265px,1fr);margin-top:14px}
 #screenBox{align-self:start;background:black;position:sticky;top:6px;border-radius:6px;overflow:hidden}
 #screen{width:100%;display:block;aspect-ratio:4/3;image-rendering:pixelated;touch-action:manipulation}
