@@ -61,7 +61,7 @@ function render(){
  }
 }
 const officerStats=Object.keys(stats).filter(id=>stats[id].kind==='officer')
-let field
+let field,staged=new Map()
 function changed(id,i){
  return stats[id].get(view,i)!==stats[id].get(new DataView(original.buffer,original.byteOffset,original.byteLength),i)
 }
@@ -85,16 +85,26 @@ function cityStats(){
  }
 }
 function edit(i,id='troops'){
+ staged=new Map()
+ openField(i,id)
+}
+function openField(i,id){
  const spec=stats[id]
  field=id;index=i;draft=String(spec.get(view,i));fresh=true
+ if(!staged.has(id))staged.set(id,{draft,locked:isLocked(id,i)})
+ else{draft=staged.get(id).draft;fresh=false}
  const tabs=$('statTabs')
  tabs.replaceChildren()
- if(spec.kind==='officer'){
-  for(const key of officerStats)statButton(tabs,key,i,key===id)
+ if(['officer','city','battle'].includes(spec.kind)){
+  const keys=Object.keys(stats).filter(key=>stats[key].kind===spec.kind)
+  for(const key of keys){
+   const tab=statButton(tabs,key,i,key===id)
+   tab.onclick=()=>switchField(key)
+  }
  }
  const target=targetName(id,i)
  $('lockControl').hidden=!liveEdit
- $('lockField').checked=isLocked(id,i)
+ $('lockField').checked=staged.get(id).locked
  $('title').textContent=target+' · '+spec.label
  const step=spec.max<=100?1:spec.max>=1000000?10000:100
  for(const b of document.querySelectorAll('[data-key]')){
@@ -107,10 +117,25 @@ function edit(i,id='troops'){
  if(!$('panel').open)$('panel').showModal()
  $('panel').scrollTop=0
 }
+function switchField(id){
+ if(id===field)return
+ staged.set(field,{draft,locked:$('lockField').checked})
+ openField(index,id)
+}
+function hasStagedChanges(){
+ let changed=false
+ for(const [id,item] of staged){
+  const spec=stats[id],value=Number(item.draft)
+  if(!spec.valid(index,value))return false
+  if(value!==spec.get(view,index)||item.locked!==isLocked(id,index))changed=true
+ }
+ return changed
+}
 function show(){
  const spec=stats[field],old=spec.get(view,index)
  $('value').textContent=fmt(+draft)
- $('apply').disabled=!spec.valid(index,+draft)||(+draft===old&&$('lockField').checked===isLocked(field,index))
+ staged.set(field,{draft,locked:$('lockField').checked})
+ $('apply').disabled=!hasStagedChanges()
  $('hint').textContent='原有 '+fmt(old)+'　可輸入 '+fmt(spec.min)+' 至 '+fmt(spec.max)+
   (spec.scale>1?'，以 100 人為單位':'')+(field==='trust'?'，同勢力共用':'')+
   (field==='loyalty'?'，君主的忠誠不會顯示':'')
@@ -129,11 +154,16 @@ for(const b of document.querySelectorAll('[data-key]'))b.onclick=()=>key(b.datas
 for(const k of [...'123456789','清除','0','⌫'])button($('keys'),k,()=>key(k))
 $('cancel').onclick=()=>$('panel').close()
 $('apply').onclick=()=>{
- const spec=stats[field]
- if(!spec.valid(index,+draft))return
- stack.push([field,index,spec.get(view,index),isLocked(field,index)])
- if(liveEdit)setLock(field,index,$('lockField').checked,+draft)
- spec.set(view,index,+draft)
+ staged.set(field,{draft,locked:$('lockField').checked})
+ for(const [id,item] of staged){
+  const spec=stats[id],value=Number(item.draft)
+  if(!spec.valid(index,value))continue
+  const old=spec.get(view,index),wasLocked=isLocked(id,index)
+  if(value===old&&item.locked===wasLocked)continue
+  stack.push([id,index,old,wasLocked])
+  if(liveEdit)setLock(id,index,item.locked,value)
+  spec.set(view,index,value)
+ }
  exported=false;$('panel').close();render()
 }
 $('editUndo').onclick=$('undo').onclick=()=>{
