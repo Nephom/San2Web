@@ -33,8 +33,23 @@ const assert=require('node:assert/strict')
  }
  try{
   await page.goto('http://127.0.0.1:8794/')
-  await page.setInputFiles('#archive',process.env.GAME_ZIP)
-  await page.tap('#boot')
+  await page.waitForFunction(()=>!!state)
+  await page.tap('#auth')
+  await page.fill('#username',process.env.TEST_ACCOUNT)
+  const password='Local simulation only '+process.env.TEST_SUFFIX
+  await page.fill('#password',password)
+  if(await page.isVisible('#activation')){
+   await page.fill('#repeat',password)
+   await page.setInputFiles('#activation',process.env.TEST_KEY)
+  }
+  await page.tap('#submitLogin')
+  await page.waitForFunction(()=>state?.manage&&!busy)
+  if(!await page.evaluate(()=>!!state.pack)){
+   await page.tap('#options')
+   await page.setInputFiles('#archive',process.env.GAME_ZIP)
+   await page.waitForFunction(()=>state.pack&&!busy)
+   await page.tap('#closeSettings')
+  }
   await page.waitForFunction(()=>stage==='start')
   await page.tap('#toEditor')
   assert(await page.evaluate(()=>!paused&&!$('workspace').open))

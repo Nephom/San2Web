@@ -19,37 +19,36 @@ const options={
 }
 function showFiles(){
  $('boot').disabled=!files||starting
- $('forget').hidden=!files||!!ci
- $('install').hidden=!!ci||starting
  showSaveTools()
 }
-async function installGame(bytes,remember){
- const parsed=await readPackage(bytes)
- files=parsed
- showFiles()
- noteGame('原版已就緒。按「啟動原版」開局；要讀取進度，先匯入存檔。')
- if(remember){
-  // Persist only the verified game files, never private saves from a mixed ZIP.
-  try{await library('put',fflate.zipSync(parsed,{level:0}))}
-  catch{noteGame('本次可以遊玩，但瀏覽器未能保留遊戲包。')}
+let fetchingPack=false
+async function acquireGame(){
+ if(!state?.account||files||fetchingPack||starting)return
+ $('retry').hidden=true
+ if(!state.pack){
+  noteGame(state.manage?'請在右上角「設定」上傳遊戲資源包。':'尚未提供遊戲資源，請稍後再試。')
+  $('retry').hidden=false
+  return
  }
-}
-$('archive').onchange=async e=>{
- const file=e.target.files[0];e.target.value=''
- if(!file)return
+ fetchingPack=true
+ noteGame('正在載入遊戲資源…')
  try{
-  if(file.size>8000000)throw Error('遊戲包大小不符。')
-  await installGame(new Uint8Array(await file.arrayBuffer()),true)
- }catch(err){noteGame('無法匯入遊戲包。'+err.message)}
+  const buffer=await api('package',{account:state.account})
+  const parsed=await decodePack(buffer)
+  if(leaving)return
+  if(!state?.pack)throw Error('尚未提供遊戲資源。')
+  files=parsed
+  await bootGame(null)
+ }catch(err){
+  noteGame(err.message)
+  $('retry').hidden=false
+ }finally{fetchingPack=false}
 }
-$('forget').onclick=async()=>{
- if(ci||!confirm('從這部裝置移除遊戲包？雲端進度會保留。'))return
- try{await library('delete');files=null;showFiles();noteGame('已移除遊戲包。')}
- catch{noteGame('無法移除遊戲包。')}
-}
+$('retry').onclick=async()=>{await refresh();await acquireGame()}
 showFiles()
-library('get').then(bytes=>{if(bytes&&!files)return installGame(bytes,false)}).catch(()=>noteGame('請重新匯入本機遊戲包。'))
-
+document.addEventListener('pointerdown',()=>{
+ if(ci&&!paused&&audio?.state!=='running')enableAudio().catch(()=>{})
+})
 for(const id of ['volume','silent','fastIntro']){
  const el=$(id)
  try{
@@ -69,7 +68,7 @@ async function enableAudio(){
   audio=new AudioContext()
   master=audio.createGain();master.connect(audio.destination);adjust()
  }
- await audio.resume()
+ if(audio.state!=='running')audio.resume().catch(()=>{})
 }
 function playAudio(samples){
  if(!audio||paused||audio.state!=='running'||!samples.length||!ci)return
@@ -184,7 +183,7 @@ function showSaveTools(){
  $('source').textContent=data?name+' · '+read(12)+' 年'+(stack.length?' · '+stack.length+' 次修改':''):''
  $('undo').disabled=!stack?.length||transfer
  $('playSave').hidden=!data
- $('playSave').disabled=!files||starting||transfer
+ $('playSave').disabled=!files||!state?.pack||starting||transfer
  $('save').disabled=(!ci&&!data)||transfer
  $('upload').disabled=busy||$('save').disabled
  $('toEditor').disabled=(!ci&&!data)||starting||transfer||busy
@@ -302,19 +301,20 @@ async function stopGame(){
  $('boot').hidden=false
  $('hold').textContent='暫停'
  if(current)await current.exit().catch(()=>{})
+ if(!state?.pack){files=null;$('retry').hidden=false}
  showFiles();noteGame('已結束遊戲。')
 }
 $('stop').onclick=()=>{if(confirm('結束原版？未暫存的進度將消失。'))stopGame()}
 async function bootGame(save){
- if(!files||starting)return
+ if(!files||starting||!state?.pack||leaving)return
  if(ci&&!confirm('使用這份進度重新啟動？原版內未暫存的變更會消失。'))return
  starting=true
  try{
-  const sound=enableAudio().catch(()=>null)
+  // Safari may defer audio until the first tap. Video can start immediately.
+  enableAudio().catch(()=>{})
   if(ci)await stopGame()
   requestedSave=save;initial=true;chosenScenario=0;nextSound=0;saveNumber=0
   showFiles();noteGame('載入原版引擎中…')
-  await sound
   ci=await launch(files)
   ci.events().onFrame(paintFrame)
   ci.events().onSoundPush(playAudio)

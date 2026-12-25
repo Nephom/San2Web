@@ -84,8 +84,14 @@ dialog form .primary{width:100%;margin:10px 0}
 @media(max-width:380px){#army .slot{float:none;display:block}#army .officer{font-size:18px}}
 </style>
 <link rel="stylesheet" href="./play.css">
-<header><b>模擬遊戲網</b><nav><button id="auth">註冊／登入</button><button id="options">設定</button></nav></header>
+<header><b>模擬遊戲網</b><nav><button id="auth">註冊／登入</button><button id="options" hidden>設定</button></nav></header>
 <main>
+<section id="home" class="gameTitle">
+ <strong>三國志 II <span>偽威力加強版</span></strong>
+ <p id="welcome" role="status">請登入以開始遊戲。</p>
+ <small>本遊戲版權歸光榮所有，本人僅是自娛自樂用</small>
+</section>
+<div id="members" hidden>
 <div id="tools" class="row">
 <label>匯入存檔<input id="file" type="file" hidden></label>
 <button id="undo">復原</button><button id="save" class="primary">匯出存檔</button>
@@ -103,14 +109,14 @@ dialog form .primary{width:100%;margin:10px 0}
    <small>本遊戲版權歸光榮所有，本人僅是自娛自樂用</small>
   </div>
   <div class="row">
-   <label id="install">匯入遊戲包<input type="file" id="archive" accept=".zip" hidden></label>
+   <button id="retry" hidden>重新載入</button>
    <button id="boot" class="primary" disabled>啟動原版</button>
    <button id="hold" hidden>暫停</button>
    <button id="stop" hidden>結束</button>
    <button id="toEditor">修改器</button><button id="lockBadge" hidden></button>
   </div>
  </div>
- <p id="gameStatus" role="status">首次請選擇本機的 SAN2-Play.zip 或 IPAD.zip。遊戲檔只在這部裝置使用。</p>
+ <p id="gameStatus" role="status">正在確認遊戲資源…</p>
  <div id="console" hidden>
   <div id="screenBox"><canvas id="screen" width="640" height="400" aria-label="原版 DOS 畫面"></canvas></div>
   <div id="pad">
@@ -120,6 +126,7 @@ dialog form .primary{width:100%;margin:10px 0}
   </div>
  </div>
 </section>
+</div>
 <dialog id="account">
 <div class="row"><h2 id="authTitle">登入</h2><button id="cancelLogin">取消</button></div>
 <form id="credentials">
@@ -137,10 +144,19 @@ dialog form .primary{width:100%;margin:10px 0}
 <label>遊戲音量<input id="volume" type="range" min="0" max="100" value="50"></label>
 <label>靜音<input type="checkbox" id="silent"></label>
 <label>略過片頭<input type="checkbox" id="fastIntro" checked></label>
-<button id="forget" hidden>移除本機遊戲包</button>
-<label id="adminSettings" hidden>開放雲端存檔與註冊<input id="cloudToggle" type="checkbox"></label>
+<section id="adminSettings" hidden>
+<h2>網站管理</h2>
+<label>開放註冊<input id="registrationToggle" type="checkbox"></label>
+<label>開放雲端存檔<input id="cloudToggle" type="checkbox"></label>
+<h2>共用遊戲資源</h2>
+<p id="packageInfo" role="status"></p>
+<div class="row"><button class="primary" id="choosePack">上傳資源包</button>
+<input type="file" id="archive" accept=".zip" hidden>
+<button id="removePack" hidden>移除資源包</button></div>
+<small>選擇 SAN2-Play.zip 或 IPAD.zip。只上傳核對通過的遊戲檔，所有登入玩家共用。</small>
+</section>
 <p id="availability"></p>
-<p>匯入與匯出只在本機處理。按「儲存至雲端」才會傳送存檔。每個帳號保留一份最新進度。</p>
+<p>存檔匯入與匯出只在本機處理。按「儲存至雲端」才會傳送存檔。每個帳號保留一份最新進度。</p>
 <div id="legacy" hidden><p>此裝置有舊版草稿。</p><div class="row"><button id="resume">讀取舊草稿</button><button id="remove">刪除舊草稿</button></div></div>
 <p id="settingsError" role="alert"></p>
 </dialog>

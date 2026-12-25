@@ -2,7 +2,12 @@
 #play p{color:#d8e4d8;margin:10px 0 0}
 #play button,#play label{color:#f7f4e3;border-color:#739084;background:#21453e;min-height:46px;padding:8px 12px}
 #play .primary,#play button.on{background:#f7d486;color:#193b34}
-#play #install{border-style:dashed}
+#home{margin:clamp(24px,9vh,120px) auto;padding:clamp(28px,8vw,100px) 16px;text-align:center;background:#102e2a;color:#fff6de;border-radius:20px}
+#home strong{font:700 clamp(26px,5vw,52px) serif;line-height:1.5}
+#home p{color:#fff6de;margin:24px 0 32px;font-size:18px}
+#adminSettings{border-block:1px solid #c2cbbf;margin-top:16px;padding:6px 0 16px}
+#adminSettings small{display:block;margin-top:10px}
+#removePack{color:#983921}
 #gameTools strong{letter-spacing:.12em;font:700 24px serif}
 .gameTitle span{color:#f7d486;white-space:nowrap}
 .gameTitle small{display:block;margin-top:5px;color:#c5d8cf;font-size:13px;line-height:1.5;text-wrap:balance}

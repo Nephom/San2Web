@@ -83,18 +83,19 @@ async function readPackage(bytes){
  for(const name in gameInventory)if(!files[name])throw Error('缺少或版本不符：'+name)
  return files
 }
-function library(action,bytes){
- return new Promise((resolve,reject)=>{
-  const open=indexedDB.open('san2-resources',1)
-  open.onupgradeneeded=()=>open.result.createObjectStore('local')
-  open.onerror=()=>reject(open.error)
-  open.onsuccess=()=>{
-   const db=open.result
-   const tx=db.transaction('local',action==='get'?'readonly':'readwrite')
-   const store=tx.objectStore('local')
-   const request=action==='put'?store.put(bytes,'bundle'):store[action]('bundle')
-   tx.oncomplete=()=>{db.close();resolve(request.result)}
-   tx.onabort=()=>{db.close();reject(tx.error)}
-  }
- })
+
+// Remove only the legacy game library. Saves and preferences are separate.
+try{indexedDB.deleteDatabase('san2-resources')}catch{}
+async function decodePack(buffer){
+ const result=Object.create(null)
+ let offset=0
+ for(const [name,[size,expected]] of Object.entries(gameInventory)){
+  const bytes=new Uint8Array(buffer,offset,size)
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
+  if(Array.from(hash,v=>v.toString(16).padStart(2,'0')).join('')!==expected)throw Error('資源驗證失敗。')
+  result[name]=bytes
+  offset+=size
+ }
+ if(offset!==buffer.byteLength)throw Error('資源大小不符。')
+ return result
 }

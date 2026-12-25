@@ -1,12 +1,29 @@
 'use strict'
 let state=null,register=false,busy=false,version=0,epoch=0
-const networkError='暫時無法連線，仍可匯入和匯出。'
+const networkError='暫時無法連線，請稍後再試。'
+let leaving=false
+const sessions=typeof BroadcastChannel==='function'?new BroadcastChannel('san2-session'):null
+function endSession(){
+ if(leaving)return
+ leaving=true
+ $('members').hidden=true
+ for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()
+ files=null
+ stopGame().catch(()=>{})
+ audio?.close().catch(()=>{})
+ // Discard the emulator worker, canvas, editor state and any in-flight loads together.
+ location.reload()
+}
+if(sessions)sessions.onmessage=()=>{if(state?.account)endSession();else refresh()}
+
 async function api(path,body={}){
+ const upload=path==='package-upload'
  const response=await fetch('/api/'+path,{
-  method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
-  body:JSON.stringify(body),signal:AbortSignal.timeout(15000)
+  method:'POST',headers:upload?{'Content-Type':'application/octet-stream','X-Account':state.account}:{'Content-Type':'application/json'},cache:'no-store',
+  body:upload?body:JSON.stringify(body),signal:AbortSignal.timeout(upload||path==='package'?60000:15000)
  }).catch(()=>null)
  if(!response)throw Error(networkError)
+ if(response.ok&&path==='package')return response.arrayBuffer()
  const result=await response.json().catch(()=>null)
  if(!result)throw Error(networkError)
  if(!response.ok){
@@ -16,10 +33,28 @@ async function api(path,body={}){
  return result
 }
 function display(next,reset=false){
+ if(leaving)return
+ if(state?.account&&state.account!==next?.account)return endSession()
+ const changed=state?.account!==next?.account||state?.pack!==next?.pack
  if(reset||state?.account!==next?.account)version=next?.revision||0
  state=next
  const signed=!!state?.account
- $('auth').textContent=signed?'登出':state?.ready&&!state.enabled?'登入':state?.ready===false?'登入':'註冊／登入'
+ $('auth').textContent=signed?'登出':state&&!state.registration?'登入':'註冊／登入'
+ $('members').hidden=$('options').hidden=!signed
+ $('home').hidden=signed
+ $('welcome').textContent=state?'請登入以開始遊戲。':networkError
+ $('registrationToggle').checked=!!state?.registration
+ $('choosePack').textContent=state?.pack?'更新資源包':'上傳資源包'
+ $('removePack').hidden=!state?.pack
+ $('packageInfo').textContent=state?.pack?'上次更新 · '+new Date(state.pack).toLocaleString('zh-TW'):'尚未上傳'
+ if(signed&&changed){
+  if(!state.pack){
+   if(!ci&&!starting)files=null
+   showFiles()
+   if(ci)noteGame('資源已移除，請先儲存本局進度。')
+  }
+  if(!ci)acquireGame()
+ }
  $('adminSettings').hidden=!state?.manage
  $('cloudToggle').checked=!!state?.enabled
  $('availability').textContent=!state?networkError:!state.enabled?'雲端存檔已關閉，可登入及匯出。':
@@ -34,13 +69,13 @@ async function refresh(){
  try{
   const next=await api('status')
   if(turn===epoch)display(next)
- }catch{if(turn===epoch)display(null)}
+ }catch{if(turn===epoch&&!state?.account)display(null)}
 }
 async function operation(target,action){
  if(busy)return
  busy=true;epoch++
  $(target).textContent=''
- const controls=['auth','submitLogin','mode','cancelLogin','upload','download','cloudToggle','file']
+ const controls=['auth','submitLogin','mode','cancelLogin','upload','download','cloudToggle','registrationToggle','choosePack','removePack','archive','file']
  for(const id of controls)$(id).disabled=true
  try{await action()}
  catch(error){$(target).textContent=error.message||networkError}
@@ -56,7 +91,7 @@ function formMode(create){
  const first=state?.ready===false
  $('authTitle').textContent=first?'首次登入':register?'註冊':'登入'
  $('submitLogin').textContent=first?'設定密碼並登入':register?'註冊並登入':'登入'
- $('mode').hidden=!state?.enabled||first
+ $('mode').hidden=!state?.registration||first
  $('mode').textContent=register?'已有帳號，改用登入':'建立帳號'
  $('repeatField').hidden=!(first||register)
  $('activationField').hidden=!first
@@ -66,12 +101,11 @@ function formMode(create){
 }
 $('auth').onclick=()=>{
  if(state?.account){
-  if(data&&!exported&&!confirm('登出將清除畫面上的修改，確定登出？'))return
+  if((ci||data&&!exported)&&!confirm('登出會結束遊戲並清除未儲存的進度，確定登出？'))return
   operation('warn',async()=>{
-   const next=await api('logout')
-   display(next,true)
-   data=null;stack=[];exported=true;showSaveTools()
-   $('info').textContent='已登出。'
+   await api('logout')
+   sessions?.postMessage('logout')
+   endSession()
   })
  }else{
   formMode(false)
@@ -101,8 +135,9 @@ $('credentials').onsubmit=e=>{
   const key=file?(await file.text()).trim():undefined
   const proof=await passwordProof(name,password)
   const next=await api(register?'register':'login',{name,proof,key})
-  display(next,true)
   $('account').close()
+  display(next,true)
+  sessions?.postMessage('login')
   $('info').textContent=next.enabled?'已登入。可讀取雲端進度或匯入本機存檔。':'已登入。雲端已關閉，請使用匯出。'
  })
 }
@@ -112,13 +147,38 @@ $('options').onclick=()=>{
  refresh()
 }
 $('closeSettings').onclick=()=>$('settings').close()
-$('cloudToggle').onchange=()=>{
- const enabled=$('cloudToggle').checked
- if(!enabled&&!confirm('關閉後將暫停註冊與所有雲端存取，保留既有資料。'))return display(state)
+for(const setting of ['cloud','registration']){
+ const toggle=$(setting+'Toggle')
+ toggle.onchange=()=>{
+  const enabled=toggle.checked
+  if(!enabled&&!confirm(setting==='cloud'?'暫停雲端讀寫並保留既有存檔？':'停止新帳號註冊？既有帳號仍可登入。'))return display(state)
+  operation('settingsError',async()=>{
+   try{display(await api('settings',{account:state.account,setting,enabled}))}
+   finally{display(state)}
+  })
+ }
+}
+$('choosePack').onclick=()=>$('archive').click()
+$('archive').onchange=e=>{
+ const file=e.target.files[0]
+ e.target.value=''
+ if(!file||!state?.manage)return
+ if(state.pack&&!confirm('更新所有玩家共用的資源包？已開始的遊戲可繼續。'))return
  operation('settingsError',async()=>{
-  try{display(await api('settings',{account:state.account,enabled}))}
-  finally{display(state)}
+  const info=$('packageInfo')
+  try{
+   if(file.size>8000000)throw Error('遊戲包大小不符。')
+   info.textContent='正在核對遊戲檔…'
+   const parsed=await readPackage(new Uint8Array(await file.arrayBuffer()))
+   const content=new Blob(Object.keys(gameInventory).map(name=>parsed[name]))
+   info.textContent='正在上傳…'
+   display(await api('package-upload',content))
+  }finally{display(state)}
  })
+}
+$('removePack').onclick=()=>{
+ if(!confirm('移除共用資源包？玩家將無法再啟動遊戲。既有存檔會保留。'))return
+ operation('settingsError',async()=>display(await api('package-remove',{account:state.account})))
 }
 $('upload').onclick=()=>operation('warn',async()=>{
  if(!state?.account)return
@@ -141,8 +201,9 @@ $('download').onclick=()=>operation('warn',async()=>{
  load(bytes,'SAV')
  $('info').textContent='已載入雲端進度。'
 })
-display(null)
-refresh()
+window.addEventListener('DOMContentLoaded',refresh)
+window.addEventListener('pageshow',event=>{if(event.persisted)refresh()})
+setInterval(()=>{if(state?.account&&!document.hidden)refresh()},300000)
 window.addEventListener('online',refresh)
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&!$('account').open)refresh()

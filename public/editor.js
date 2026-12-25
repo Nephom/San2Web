@@ -223,6 +223,6 @@ recoverLegacy()
 if('serviceWorker' in navigator){
  navigator.serviceWorker.register('./sw.js')
   .then(()=>navigator.serviceWorker.ready)
-  .then(()=>{$('offline').textContent='可離線開啟'})
+  .then(()=>{$('offline').textContent='登入需連線'})
   .catch(()=>{$('offline').textContent='需連線開啟'})
 }
