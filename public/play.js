@@ -16,7 +16,7 @@ const labels={
 }
 const options={
  start:'選擇開始新遊戲，或載入已匯入的存檔。',scenario:'選擇劇本',players:'選擇玩家人數',lords:'直接點選原版畫面上的君主肖像，或點下方君主姓名。',level:'遊戲等級',history:'遊戲類型',watch:'觀看其他勢力的戰爭？',confirm:'確認開局設定？',
- battle:'方向鍵移動一格，部署時按 0 配備。數字不會自動確認。',numericMenu:'輸入數字後按「確定」送出；退格可修改，或點「取消返回」。',commands:'點「修改器」可直接修改本局數值。',other:'其他指令',save:'選擇取出存檔，或自行輸入檔名。',load:'可從修改器匯入存檔後讀取。'
+ battle:'方向鍵移動一格，部署時按 0 配備。數字不會自動確認。',numericMenu:'輸入數字後按「確定」送出；退格可修改，或點「取消返回」。',commands:'點「修改器」可直接修改本局數值。',other:'其他指令',save:'輸入存檔編號後按「確定」；可輸入多位數。',load:'可讀取目前匯入的存檔。'
 }
 function showFiles(){
  $('boot').disabled=!files||starting
@@ -115,21 +115,22 @@ async function press(keys){
 }
 const chars=str=>Array.from(str,x=>x.charCodeAt(0))
 function updateNumericEntry(){noteGame(numericEntry?`輸入數字：${numericEntry}，按「確定」送出。`:'輸入數字後按「確定」送出；可輸入多位數。')}
+function numericEntryStage(){return stage==='numericMenu'||stage==='save'}
 function enterNumericDigit(digit){
- if(stage!=='numericMenu')return press(chars(digit))
+ if(!numericEntryStage())return press(chars(digit))
  if(numericEntry.length>=6)return
  numericEntry+=digit
  updateNumericEntry()
 }
 function confirmNumericEntry(){
- if(stage!=='numericMenu')return press([257])
+ if(!numericEntryStage())return press([257])
  const value=numericEntry
  numericEntry=''
  if(!value)return press([257])
  return press([...chars(value),257])
 }
 function eraseNumericDigit(){
- if(stage!=='numericMenu')return press([259])
+ if(!numericEntryStage())return press([259])
  numericEntry=numericEntry.slice(0,-1)
  updateNumericEntry()
 }
@@ -182,7 +183,7 @@ function drawControls(){
  if(stage==='commands')panel.className='commands'
  const add=(label,fn,style)=>gameButton('shortcuts',label,fn,style)
  if(stage==='numericMenu'||stage==='other')add('取消返回',cancelCommand,'primary long')
- if(stage==='commands'||stage==='other'||stage==='save')add('取出本局存檔',saveFromGame,'primary long')
+ if(stage==='commands'||stage==='other'||stage==='save')add('儲存本局副本（供匯出）',saveFromGame,'primary long')
  if(inGame)add('修改器',openEditor,'primary long')
  if(labels[stage]){
   labels[stage].forEach((label,i)=>{
@@ -207,7 +208,7 @@ function drawControls(){
   add(stage==='confirm'?'開始遊戲':'觀看',()=>press([89]),'primary long')
   add(stage==='confirm'?'重新選擇':'略過',()=>press([78]),'long')
  }else if(stage==='load'){
-  add('讀取修改器的進度',loadIntoGame,'primary long')
+  if(requestedSave||data)add('讀取目前匯入的存檔',loadIntoGame,'primary long')
  }else if(initial)add('跳過片頭',()=>press([257]),'long')
  else{
   for(let i=1;i<=9;i++)add(String(i),()=>choose(i))
@@ -470,7 +471,7 @@ function checkDisplay(){
  if(next!==observed){observed=next;stableAt=now;return}
  if(stage===next||now-stableAt<100)return
  stage=next
- if(stage!=='numericMenu')numericEntry=''
+ if(!numericEntryStage())numericEntry=''
  if(stage==='battle'||stage==='numericMenu')inGame=true
  if(stage==='commands'){
   inGame=true

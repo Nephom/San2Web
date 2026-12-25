@@ -72,7 +72,8 @@ function statButton(parent,id,i,active=false){
  if(isLocked(id,i))b.classList.add('locked')
  if(changed(id,i))b.classList.add('edited')
  const value=document.createElement('strong')
- value.textContent=fmt(spec.get(view,i));b.append(value)
+ const pending=staged?.get(id)
+ value.textContent=fmt($('panel').open&&index===i&&pending?Number(pending.draft):spec.get(view,i));b.append(value)
  return b
 }
 function cityStats(){
@@ -82,7 +83,7 @@ function cityStats(){
  const faction=data[0x2d8c+35*city+16]
  for(const id in stats){
   if(stats[id].kind==='city')statButton(grid,id,city)
-  if(stats[id].kind==='ruler'&&faction<16&&read(0x2afc+41*faction))statButton(grid,id,faction)
+  if(stats[id].kind==='ruler'&&faction<16)statButton(grid,id,faction)
  }
 }
 function edit(i,id='troops'){
@@ -135,6 +136,8 @@ function hasStagedChanges(){
 function show(){
  const spec=stats[field],old=spec.get(view,index)
  $('value').textContent=fmt(+draft)
+ const preview=$('statTabs').querySelector(`[data-stat="${field}"] strong`)
+ if(preview)preview.textContent=fmt(+draft)
  staged.set(field,{draft,locked:$('lockField').checked})
  $('apply').disabled=!hasStagedChanges()
  $('hint').textContent='原有 '+fmt(old)+'　可輸入 '+fmt(spec.min)+' 至 '+fmt(spec.max)+

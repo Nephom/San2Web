@@ -34,14 +34,19 @@ async function api(path,body={}){
 }
 function display(next,reset=false){
  if(leaving)return
- if(state?.account&&state.account!==next?.account)return endSession()
+ if(state?.account&&state.account!==next?.account){
+  if(ci&&!next?.account){
+   state=null
+   noteGame('登入已逾期；本局仍在執行，請先匯出進度。')
+  }else return endSession()
+ }
  const changed=state?.account!==next?.account||state?.pack!==next?.pack
  if(reset||state?.account!==next?.account)version=next?.revision||0
  state=next
  const signed=!!state?.account
  $('auth').textContent=signed?'登出':state&&!state.registration?'登入':'註冊／登入'
- $('members').hidden=$('options').hidden=!signed
- $('home').hidden=signed
+ $('members').hidden=$('options').hidden=!signed&&!ci
+ $('home').hidden=signed||!!ci
  $('welcome').textContent=state?'請登入以開始遊戲。':networkError
  $('registrationToggle').checked=!!state?.registration
  $('choosePack').textContent=state?.pack?'更新資源包':'上傳資源包'
