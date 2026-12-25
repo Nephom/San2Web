@@ -14,7 +14,7 @@ function endSession(){
  // Discard the emulator worker, canvas, editor state and any in-flight loads together.
  location.reload()
 }
-if(sessions)sessions.onmessage=()=>{if(state?.account)endSession();else refresh()}
+if(sessions)sessions.onmessage=()=>refresh()
 
 async function api(path,body={}){
  const upload=path==='package-upload'
