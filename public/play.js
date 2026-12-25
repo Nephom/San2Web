@@ -242,7 +242,7 @@ function lockBadge(){
 }
 let ticking=false
 setInterval(async()=>{
- if(!ci||!inGame||paused||liveEdit||transfer||!activeLocks.length||ticking)return
+ if(!ci||!inGame||paused||sending||liveEdit||transfer||!activeLocks.length||ticking)return
  const active=ci
  ticking=true
  try{
@@ -251,7 +251,7 @@ setInterval(async()=>{
  }catch{
   if(ci===active){activeLocks=[];lockBadge();noteGame('鎖定連線中斷，請重新開啟修改器。')}
  }finally{ticking=false}
-},120)
+},250)
 function liveRequest(active,changes,action){
  return new Promise((resolve,reject)=>{
   const {port1,port2}=new MessageChannel()
