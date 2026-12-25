@@ -10,6 +10,8 @@
 4. 進入本局主指令後點「修改器」。先選城 → 點城市數值，或點武將再選屬性 → 套用修改 → 寫回並繼續。每個欄位按一次套用，可一次寫回多筆修改。「取消」會放棄這次尚未寫回的修改。原版畫面重繪後會顯示新數字。
 5. 回到主指令，在頁首點「匯出存檔」或「儲存至雲端」，程式會自動取出本局原版存檔。關閉前請先儲存。匯入或讀取雲端後點「讀取這份存檔」才能替換遊戲進度。
 
+點「放大畫面」展開遊戲，點倍率鍵可在 1×、1.5×、2× 間切換。放大後可拖動畫面，點「縮回」回到網頁。看到「向何處遷移」時，點「取消返回」或按 Esc 即可回到主指令。
+
 ## Cloudflare Workers
 
 在 Workers & Pages 連接此 GitHub 儲存庫，使用 Workers Free。
@@ -71,7 +73,7 @@ Wrangler 會依 wrangler.jsonc 建立 SQLite 型 Durable Object 與 VAULT 綁定
 
 tests/touch.cjs 使用 Playwright Chromium 及合成存檔。僅在隔離的本機測試資料庫執行。設定 TEST_ACCOUNT、TEST_KEY（啟用檔路徑）與 TEST_SUFFIX（測試專用字串），安裝 playwright 與 Chromium 後執行 `node tests/touch.cjs`。測試涵蓋登入、跨裝置同步、帳號隔離、版本衝突、開關權限、離線匯入與匯出。測試不代表已驗證 iPad Safari 或正式站。
 
-沿用上述測試環境變數，先執行 `GAME_ZIP=/path/to/SAN2-Play.zip node tests/package.cjs` 驗證上傳、更新、會員權限、自動啟動、登出及移除。再執行 `GAME_ZIP=/path/to/SAN2-Play.zip node tests/game.cjs`，驗證原版開局、同一回合寫回、匯出及重新讀取。加上 `TEST_BATTLE=1` 會測試第一劇本攻守軍、城市鎖定、武將搜尋和解鎖。可另用 `node tests/live.cjs` 檢查鎖定與戰場失效條件，用 `node tests/atlas.cjs` 檢查地圖與名單。
+沿用上述測試環境變數，先執行 `GAME_ZIP=/path/to/SAN2-Play.zip node tests/package.cjs` 驗證上傳、更新、會員權限、自動啟動、登出及移除。再執行 `GAME_ZIP=/path/to/SAN2-Play.zip node tests/game.cjs`，驗證原版開局、同一回合寫回、匯出及重新讀取。加上 `TEST_CONTROLS=1` 可測試縮放、觸控和取消指令。加上 `TEST_BATTLE=1` 會測試第一劇本攻守軍、城市鎖定、武將搜尋和解鎖。可另用 `node tests/live.cjs` 檢查鎖定與戰場失效條件，用 `node tests/atlas.cjs` 檢查地圖與名單。
 
 ## 執行環境
 

@@ -15,7 +15,7 @@ const labels={
 }
 const options={
  start:'選擇開始新遊戲，或載入已匯入的存檔。',scenario:'選擇劇本',players:'選擇玩家人數',lords:'直接點選原版畫面上的君主肖像，或點下方君主姓名。',level:'遊戲等級',history:'遊戲類型',watch:'觀看其他勢力的戰爭？',confirm:'確認開局設定？',
- commands:'點「修改器」可直接修改本局數值。',other:'其他指令',save:'選擇取出存檔，或自行輸入檔名。',load:'可從修改器匯入存檔後讀取。'
+ battle:'方向鍵移動一格，部署時按 0 配備。數字不會自動確認。',numericMenu:'點數字直接選擇，或點「取消返回」回到命令選單。',commands:'點「修改器」可直接修改本局數值。',other:'其他指令',save:'選擇取出存檔，或自行輸入檔名。',load:'可從修改器匯入存檔後讀取。'
 }
 function showFiles(){
  $('boot').disabled=!files||starting
@@ -122,10 +122,28 @@ function gameButton(id,title,run,style){
  if(style)el.className=style
  return el
 }
-for(const [title,key] of [['確定',257],['取消',256],['繼續',32],['是',89],['否',78],['退格',259]]){
- gameButton('basic',title,()=>press([key]),key===257?'primary':'')
+function cancelCommand(){
+ // DOS ignores Esc here. Clear up to two digits before submitting a blank.
+ const current=detect(frame)
+ if(current==='numericMenu'||current==='other')return press([259,259,257])
+ return press([256])
 }
-for(const key of '1234567890')gameButton('numbers',key,()=>press(chars(key)))
+for(const [title,key] of [['確定',257],['取消',256],['繼續',32],['是',89],['否',78],['退格',259]]){
+ gameButton('basic',title,key===256?cancelCommand:()=>press([key]),key===257?'primary':'')
+}
+function numberPad(id,directions){
+ const arrows={7:'↖',8:'↑',9:'↗',1:'↙',2:'↓',3:'↘'}
+ for(const key of '789456123'){
+  const arrow=directions&&arrows[key]
+  const el=gameButton(id,arrow?arrow+' '+key:key,()=>press(chars(key)))
+  el.dataset.digit=key
+  if(arrow)el.className='hexDirection'
+ }
+ gameButton(id,'退格',()=>press([259]))
+ gameButton(id,'0',()=>press([48])).dataset.digit='0'
+ gameButton(id,'確定',()=>press([257]),'primary')
+}
+numberPad('numbers',false)
 for(const [title,key] of [['↑',265],['↓',264],['←',263],['→',262],['Tab',258],['.',46]])gameButton('numbers',title,()=>press([key]))
 for(const key of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ')gameButton('letters',key,()=>press(chars(key)))
 for(let i=1;i<=12;i++)gameButton('letters','F'+i,()=>press([289+i]))
@@ -133,9 +151,16 @@ function lordCount(){return Math.min(12,files['SCENARIO.DAT'][chosenScenario*132
 function drawControls(){
  const panel=$('shortcuts')
  panel.replaceChildren();panel.className=''
+ if(stage==='battle'){
+  panel.className='combat'
+  numberPad('shortcuts',true)
+  add('修改器',openEditor,'long')
+  return
+ }
  if(stage==='scenario')panel.className='wide'
  if(stage==='commands')panel.className='commands'
  const add=(label,fn,style)=>gameButton('shortcuts',label,fn,style)
+ if(stage==='numericMenu'||stage==='other')add('取消返回',cancelCommand,'primary long')
  if(stage==='commands'||stage==='other'||stage==='save')add('取出本局存檔',saveFromGame,'primary long')
  if(inGame)add('修改器',openEditor,'primary long')
  if(labels[stage]){
@@ -293,11 +318,31 @@ $('commitLive').onclick=async()=>{
   if(liveEdit)render()
  }
 }
+function expandGame(on){
+ $('play').classList.toggle('expanded',on)
+ document.documentElement.classList.toggle('gameExpanded',on)
+ $('expandGame').textContent=on?'縮回':'放大畫面'
+ $('expandGame').setAttribute('aria-expanded',String(on))
+ $('magnify').hidden=!on
+ setMagnification(1)
+}
+function setMagnification(scale){
+ const box=$('screenBox')
+ const x=(box.scrollLeft+box.clientWidth/2)/(box.scrollWidth||1)
+ const y=(box.scrollTop+box.clientHeight/2)/(box.scrollHeight||1)
+ box.style.setProperty('--scale',scale)
+ $('magnify').textContent=scale+'×'
+ box.scrollLeft=x*box.scrollWidth-box.clientWidth/2
+ box.scrollTop=y*box.scrollHeight-box.clientHeight/2
+}
+$('expandGame').onclick=()=>expandGame(!$('play').classList.contains('expanded'))
+$('magnify').onclick=()=>setMagnification(({1:1.5,1.5:2,2:1})[parseFloat($('magnify').textContent)])
 async function stopGame(){
+ expandGame(false)
  const current=ci;ci=null;activeLocks=[];lockBadge()
  inGame=false;paused=false;frame=null;initial=true;requestedSave=null;stage='';observed=''
  $('pad').inert=false
- $('console').hidden=$('hold').hidden=$('stop').hidden=true
+ $('expandGame').hidden=$('console').hidden=$('hold').hidden=$('stop').hidden=true
  $('boot').hidden=false
  $('hold').textContent='暫停'
  if(current)await current.exit().catch(()=>{})
@@ -320,7 +365,7 @@ async function bootGame(save){
   ci.events().onSoundPush(playAudio)
   frame=await ci.screenshot().catch(()=>null)
   if(frame){screenCanvas.width=frame.width;screenCanvas.height=frame.height;ctx.putImageData(frame,0,0)}
-  $('console').hidden=$('hold').hidden=$('stop').hidden=false
+  $('expandGame').hidden=$('console').hidden=$('hold').hidden=$('stop').hidden=false
   $('boot').hidden=true
   drawControls();noteGame('原版啟動中。點畫面可繼續。')
   $('play').scrollIntoView()
@@ -404,6 +449,7 @@ function checkDisplay(){
  if(next!==observed){observed=next;stableAt=now;return}
  if(stage===next||now-stableAt<100)return
  stage=next
+ if(stage==='battle'||stage==='numericMenu')inGame=true
  if(stage==='commands'){
   inGame=true
   const active=ci
@@ -424,6 +470,7 @@ function checkDisplay(){
  if(stage==='start'&&requestedSave){choose(2);return}
  if(stage==='load'&&requestedSave){loadIntoGame();return}
  drawControls()
+ if(stage==='battle'||stage==='numericMenu')$('pad').scrollTop=0
  noteGame(options[stage]||'點畫面繼續。數字捷徑會自動確認，輸入多位數請展開按鍵。')
 }
 setInterval(checkDisplay,90)
@@ -449,6 +496,7 @@ document.addEventListener('keydown',event=>{
  if(event.target.closest('input,textarea,dialog')||!ci||paused||sending||transfer||event.metaKey||event.ctrlKey||event.altKey||document.querySelector('dialog[open]'))return
  const code=({Escape:256,Enter:257,Tab:258,Backspace:259,ArrowRight:262,ArrowLeft:263,ArrowDown:264,ArrowUp:265})[event.key]||
  (/^F([1-9]|1[0-2])$/.test(event.key)?289+Number(event.key.slice(1)):event.key.length===1?event.key.toUpperCase().charCodeAt(0):0)
+ if(code===256){event.preventDefault();if(!event.repeat)cancelCommand();return}
  if(code){event.preventDefault();ci.simulateKeyPress(code)}
 })
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&ci&&!paused)pauseGame(true)})

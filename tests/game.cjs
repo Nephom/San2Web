@@ -61,6 +61,41 @@ const assert=require('node:assert/strict')
   await shortcut('watch','略過')
   await shortcut('history','史實')
   await shortcut('confirm','開始遊戲')
+  if(process.env.TEST_CONTROLS){
+   await turn()
+   await page.tap('#expandGame')
+   for(const [width,height] of [[390,844],[844,390],[1180,820],[820,1180]]){
+    await page.setViewportSize({width,height})
+    const size=async()=>page.locator('#screen').boundingBox()
+    const base=await size()
+    assert(base.width>300&&Math.abs(base.width/base.height-4/3)<0.01)
+    for(const scale of [1.5,2,1]){
+     await page.tap('#magnify')
+     assert(Math.abs((await size()).width-base.width*scale)<2)
+     assert(await page.evaluate(()=>$('play').scrollWidth<=$('play').clientWidth))
+    }
+   }
+   await page.tap('#magnify')
+   const r=await page.locator('#screen').boundingBox()
+   await page.touchscreen.tap(r.x+r.width*330/640,r.y+r.height*185/400)
+   await shortcut('numericMenu','取消返回')
+   await shortcut('commands',/^1 遷移$/)
+   await page.waitForFunction(()=>stage==='numericMenu')
+   await page.keyboard.press('3')
+   await page.waitForTimeout(300)
+   await page.keyboard.press('Escape')
+   await shortcut('commands',/^3 作戰$/)
+   await page.waitForFunction(()=>stage==='numericMenu')
+   await page.locator('#basic button').getByText('取消',{exact:true}).tap()
+   await shortcut('commands',/^19 其他$/)
+   await shortcut('other','取消返回')
+   await page.waitForFunction(()=>stage==='commands')
+   await page.tap('#expandGame')
+   assert(await page.isVisible('#stop'))
+   assert.deepEqual(errors,[])
+   console.log('PASS: zoom, touch coordinates, cancel and keyboard return')
+   return
+  }
   if(process.env.TEST_BATTLE){
   await turn()
   await page.tap('#toEditor')

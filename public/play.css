@@ -21,7 +21,8 @@
 #shortcuts.wide{grid-template-columns:repeat(2,1fr)}
 #shortcuts.commands{grid-template-columns:repeat(4,1fr)}
 #shortcuts .long{grid-column:1/-1}
-#numbers{grid-template-columns:repeat(4,1fr)}
+#play #shortcuts.combat [data-digit]{font-size:20px;font-weight:600;min-height:clamp(44px,7dvh,68px)}
+#play .combat .hexDirection{background:#306458;border-color:#8dc7a9;color:#fff4cc}
 #letters{grid-template-columns:repeat(6,1fr)}
 #moreKeys summary{cursor:pointer;padding:12px 0}
 #editorBar{border-top:1px solid #ccc7b8;padding-top:14px}
@@ -174,4 +175,21 @@
 @media(min-width:721px){
  #editorBar .row button{flex:none;white-space:nowrap}
  #workspace:has(#extra:not([hidden])){height:fit-content;min-height:min(54dvh,550px)}
+}
+
+html.gameExpanded,html.gameExpanded body{overflow:hidden}
+#play.expanded{
+ position:fixed;inset:0;z-index:20;height:100dvh;margin:0;border-radius:0;
+ padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));
+ display:grid;grid-template-rows:auto minmax(0,1fr);gap:4px
+}
+#play.expanded :is(.gameTitle,#gameStatus,#stop,#lockBadge){display:none}
+#play.expanded #gameTools .row{width:100%;justify-content:center;gap:4px}
+#play.expanded #gameTools button{min-height:44px;padding:4px 7px;font-size:15px}
+#play.expanded #console{display:grid;grid-template-columns:minmax(0,1fr) clamp(200px,25vw,320px);grid-template-rows:100%;gap:6px;margin:0}
+#play.expanded #pad{overflow:auto;overscroll-behavior:contain}
+#play.expanded #screenBox{position:static;align-self:stretch;max-width:none;margin:0;overflow:auto;container-type:size;overscroll-behavior:contain;display:grid}
+#play.expanded #screen{width:calc(min(100cqw,133.333cqh) * var(--scale,1));height:auto;max-height:none;margin:auto}
+@media(orientation:portrait){
+ #play.expanded #console{grid-template-columns:100%;grid-template-rows:min(75vw,64dvh) minmax(0,1fr)}
 }

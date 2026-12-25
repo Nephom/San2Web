@@ -40,6 +40,10 @@ const prompts=[
  ['confirm',305,298,114,28,120113414],
  ['other',305,298,250,61,3419506133],
  ['save',305,298,154,28,2472650920],
+ // Numeric submenus that return on an empty answer (move, attack,
+ // military, personnel, diplomacy, espionage and inspection).
+ ...[2568179767,3615758515,935061033,3867638198,1801534091,4102522612,2723948006]
+  .map(hash=>['numericMenu',305,298,140,28,hash]),
  ['commands',313,144,290,128,2876243420]
 ]
 function ink(frame,x,y,width,height){
