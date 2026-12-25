@@ -86,6 +86,7 @@ function cityStats(){
 }
 function edit(i,id='troops'){
  staged=new Map()
+ if(!$('panel').open)$('panel').showModal()
  openField(i,id)
 }
 function openField(i,id){
@@ -114,7 +115,6 @@ function openField(i,id){
   b.textContent=(plus?'＋':'−')+fmt(step)
  }
  show()
- if(!$('panel').open)$('panel').showModal()
  $('panel').scrollTop=0
 }
 function switchField(id){
