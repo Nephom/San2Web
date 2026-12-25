@@ -73,6 +73,7 @@ function statButton(parent,id,i,active=false){
  if(changed(id,i))b.classList.add('edited')
  const value=document.createElement('strong')
  value.textContent=fmt(spec.get(view,i));b.append(value)
+ return b
 }
 function cityStats(){
  const grid=$('cityStats')
