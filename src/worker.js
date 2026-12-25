@@ -64,8 +64,15 @@ export class SaveVault extends DurableObject {
   enabled(){return !!this.one('SELECT enabled FROM settings WHERE id=1').enabled}
   registration(){return !!this.one('SELECT enabled FROM settings WHERE id=2').enabled}
   session(id){
+    const now=Date.now()
     return this.one(`SELECT u.name,u.manager,u.revision,u.updated FROM users u
-      JOIN sessions s ON u.name=s.name WHERE s.id=? AND s.expires>?`,id,Date.now())
+      JOIN sessions s ON u.name=s.name WHERE s.id=? AND s.expires>?`,id,now)
+      && this.refreshSession(id,now)
+  }
+  refreshSession(id,now){
+    this.sql.exec('UPDATE sessions SET expires=? WHERE id=?',now+week*1000,id)
+    return this.one(`SELECT u.name,u.manager,u.revision,u.updated FROM users u
+      JOIN sessions s ON u.name=s.name WHERE s.id=?`,id)
   }
   status(user){
     const ready=this.ready(),enabled=this.enabled()
@@ -99,7 +106,7 @@ export class SaveVault extends DurableObject {
       return this.authenticate(body,path==='register',id,ip)
     }
     const user=this.session(id)
-    if(path==='status')return reply(this.status(user))
+    if(path==='status')return reply(this.status(user),200,user?{'Set-Cookie':cookie(raw,week)}:{})
     if(path==='logout'){
       this.sql.exec('DELETE FROM sessions WHERE id=?',id)
       return reply(this.status(null),200,{'Set-Cookie':cookie('',0)})

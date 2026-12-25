@@ -169,14 +169,21 @@ const assert=require('node:assert/strict')
   await page.tap('#apply')
   const officerValues={intellect:96,war:97,charm:98,training:89,arms:8765,loyalty:93}
   const cityValues={gold:23456,food:2345678,people:456700,support:86,land:87,flood:88,horses:91,rice:62,trust:76}
-  for(const [id,value] of Object.entries({...officerValues,...cityValues})){
-   if(id in officerValues){
-    await (id==='loyalty'?page.locator('#army button').filter({hasText:'關羽'}):officer).tap()
-   }
+  await officer.tap()
+  for(const [id,value] of Object.entries(officerValues).filter(([id])=>id!=='loyalty')){
    await page.tap('[data-stat="'+id+'"]')
    for(const digit of String(value))await page.locator('#keys button').getByText(digit,{exact:true}).tap()
-   await page.tap('#apply')
   }
+  await page.tap('#apply')
+  await page.locator('#army button').filter({hasText:'關羽'}).tap()
+  await page.tap('[data-stat="loyalty"]')
+  for(const digit of String(officerValues.loyalty))await page.locator('#keys button').getByText(digit,{exact:true}).tap()
+  await page.tap('#apply')
+  for(const [id,value] of Object.entries(cityValues)){
+   await page.tap('[data-stat="'+id+'"]')
+   for(const digit of String(value))await page.locator('#keys button').getByText(digit,{exact:true}).tap()
+  }
+  await page.tap('#apply')
   const checkFields=async()=>{
    const values=await page.evaluate(()=>{
     const liu=roster(3).find(i=>officerName(i)==='劉備')
